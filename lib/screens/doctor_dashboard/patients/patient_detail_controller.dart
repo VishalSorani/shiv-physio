@@ -1,4 +1,9 @@
+import 'package:get/get.dart';
+
 import '../../../data/base_class/base_controller.dart';
+import '../../../data/models/bill.dart';
+import '../../../data/modules/bills_repository.dart';
+import '../../../widgets/app_snackbar.dart';
 import '../../../data/modules/chat_repository.dart';
 import '../../../data/modules/patients_repository.dart';
 import '../../../data/models/appointment.dart';
@@ -13,6 +18,7 @@ class PatientDetailController extends BaseController {
   static const String tabsId = 'appointment_tabs';
   static const String appointmentsId = 'appointments_list';
   static const String treatmentPlansId = 'treatment_plans';
+  static const String billsId = 'patient_bills';
 
   final PatientsRepository _patientsRepository;
   final ChatRepository _chatRepository;
@@ -52,6 +58,33 @@ class PatientDetailController extends BaseController {
       // No active plan found, return the most recent one
       return _treatmentPlans.first;
     }
+  }
+
+  // Bills
+  List<Bill> _bills = [];
+  List<Bill> get bills => _bills;
+  bool _billsLoading = true;
+  bool get billsLoading => _billsLoading;
+
+  /// Load saved bills separately so a problem here never blocks the page.
+  Future<void> loadBills() async {
+    try {
+      _bills = await Get.find<BillsRepository>().getPatientBills(patientId);
+    } catch (_) {
+      _bills = [];
+    } finally {
+      _billsLoading = false;
+      update([billsId]);
+    }
+  }
+
+  Future<void> deleteBill(Bill bill) async {
+    await handleAsyncOperation(() async {
+      await Get.find<BillsRepository>().deleteBill(bill);
+    });
+    _bills.removeWhere((b) => b.id == bill.id);
+    update([billsId]);
+    AppSnackBar.success(title: 'Bill deleted', message: 'The bill was removed');
   }
 
   // Expanded plans state - only one plan can be expanded at a time
@@ -120,6 +153,8 @@ class PatientDetailController extends BaseController {
         );
 
         update([profileId, appointmentsId, treatmentPlansId]);
+        // ignore: discarded_futures
+        loadBills();
       } finally {
         if (showLoading) {
           _isLoading = false;
@@ -157,64 +192,15 @@ class PatientDetailController extends BaseController {
     return parts.join(' • ');
   }
 
-  /// Create a new treatment plan
-  Future<void> createTreatmentPlan({
-    String? diagnosis,
-    List<String>? medicalConditions,
-    String? treatmentGoals,
-    required String treatmentPlan,
-    int? durationWeeks,
-    int? frequencyPerWeek,
-    String? notes,
-  }) async {
-    await handleAsyncOperation(() async {
-      final createdPlan = await _patientsRepository.createTreatmentPlan(
-        patientId: patientId,
-        diagnosis: diagnosis,
-        medicalConditions: medicalConditions,
-        treatmentGoals: treatmentGoals,
-        treatmentPlan: treatmentPlan,
-        durationWeeks: durationWeeks,
-        frequencyPerWeek: frequencyPerWeek,
-        notes: notes,
-      );
-
-      _treatmentPlans.insert(0, createdPlan);
-      update([treatmentPlansId]);
-    });
-  }
-
-  /// Update an existing treatment plan
-  Future<void> updateTreatmentPlan({
-    required String treatmentPlanId,
-    String? diagnosis,
-    List<String>? medicalConditions,
-    String? treatmentGoals,
-    String? treatmentPlan,
-    int? durationWeeks,
-    int? frequencyPerWeek,
-    String? notes,
-    String? status,
-  }) async {
-    await handleAsyncOperation(() async {
-      final updatedPlan = await _patientsRepository.updateTreatmentPlan(
-        treatmentPlanId: treatmentPlanId,
-        diagnosis: diagnosis,
-        medicalConditions: medicalConditions,
-        treatmentGoals: treatmentGoals,
-        treatmentPlan: treatmentPlan,
-        durationWeeks: durationWeeks,
-        frequencyPerWeek: frequencyPerWeek,
-        notes: notes,
-        status: status,
-      );
-
-      final index = _treatmentPlans.indexWhere((p) => p.id == treatmentPlanId);
-      if (index != -1) {
-        _treatmentPlans[index] = updatedPlan;
-        update([treatmentPlansId]);
-      }
-    });
+  /// Insert or replace a plan saved on the treatment plan form screen
+  void onTreatmentPlanSaved(TreatmentPlan plan) {
+    final index = _treatmentPlans.indexWhere((p) => p.id == plan.id);
+    if (index == -1) {
+      _treatmentPlans.insert(0, plan);
+    } else {
+      _treatmentPlans[index] = plan;
+    }
+    update([treatmentPlansId]);
   }
 
   /// Delete a treatment plan

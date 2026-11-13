@@ -13,6 +13,8 @@ import '../content/content_binding.dart';
 import '../notifications/notifications_screen.dart';
 import '../notifications/notifications_binding.dart';
 import '../doctor_dashboard_controller.dart';
+import '../bill_report/bill_report_binding.dart';
+import '../bill_report/bill_report_screen.dart';
 
 class DoctorHomeController extends BaseController {
   static const String contentId = 'doctor_home_content';
@@ -136,6 +138,11 @@ class DoctorHomeController extends BaseController {
       'icon': Icons.upload_file,
       'label': 'Upload\nContent',
       'color': AppColors.privacyPurple,
+    },
+    {
+      'icon': Icons.receipt_long,
+      'label': 'Generate\nBill',
+      'color': const Color(0xFF1B4F72),
     },
   ];
 
@@ -386,6 +393,9 @@ class DoctorHomeController extends BaseController {
         () => const PatientManagementScreen(),
         binding: PatientManagementBinding(),
       );
+    } else if (label.contains('Bill')) {
+      // Physio bill / report PDF generator
+      Get.to(() => const BillReportScreen(), binding: BillReportBinding());
     } else if (label.contains('Upload') || label.contains('Content')) {
       // Navigate to content management screen
       Get.to(

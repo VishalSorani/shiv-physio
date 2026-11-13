@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// Firebase Storage rules for Shiv Physio (bucket: shiv-physio.firebasestorage.app)
+// Paste into Firebase Console -> Storage -> Rules, replace the doctor UID, publish.
+//
+// Note: files opened through a download URL (the URLs saved in Supabase) are
+// served by their access token and are not checked by these rules; these rules
+// stop anyone from listing, uploading, overwriting or deleting files.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // The clinic has a single doctor. Replace with the doctor's Firebase UID:
+    // Firebase Console -> Authentication -> Users (doctor's Google account),
+    // or Supabase: select id from public.users where is_doctor = true;
+    function isDoctor() {
+      return signedIn() && request.auth.uid == 'REPLACE_WITH_DOCTOR_UID';
+    }
+
+    function sizeUnderMb(mb) {
+      return request.resource.size < mb * 1024 * 1024;
+    }
+
+    // Chat members are stored in Firestore: conversations/{id}.participantIds
+    function isParticipant(conversationId) {
+      return signedIn() &&
+        request.auth.uid in firestore.get(
+          /databases/(default)/documents/conversations/$(conversationId)
+        ).data.participantIds;
+    }
+
+    // Clinic content: every signed-in user can view, only the doctor manages.
+    match /content/videos/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if isDoctor() && sizeUnderMb(500);
+      allow delete: if isDoctor();
+    }
+
+    match /content/images/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if isDoctor() && sizeUnderMb(10);
+      allow delete: if isDoctor();
+    }
+
+    // Chat photos: only the people in that conversation.
+    match /conversations/{conversationId}/{fileName} {
+      allow read: if isParticipant(conversationId);
+      allow create: if isParticipant(conversationId) && sizeUnderMb(25);
+      allow delete: if isParticipant(conversationId);
+    }
+
+    // Profile photos: anyone signed in can view, each user manages only their own.
+    match /profile_photos/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == userId && sizeUnderMb(10);
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Treatment plan records (photos, PDF, PPT, Word): doctor only.
+    match /treatment_plans/{patientId}/{fileName} {
+      allow read, delete: if isDoctor();
+      allow create, update: if isDoctor() && sizeUnderMb(25);
+    }
+
+    // Bills (PDF): doctor manages; the patient can read their own.
+    match /bills/{patientId}/{fileName} {
+      allow read: if isDoctor() || (signedIn() && request.auth.uid == patientId);
+      allow create, update: if isDoctor() && sizeUnderMb(10)
+                            && request.resource.contentType == 'application/pdf';
+      allow delete: if isDoctor();
+    }
+
+    // Everything else is denied (no catch-all rule).
+  }
+}

@@ -1,6 +1,7 @@
 import '../../../data/base_class/base_controller.dart';
 import '../../../data/modules/patients_repository.dart';
 import '../../../data/models/patient_display.dart';
+import '../../../widgets/app_snackbar.dart';
 
 class PatientManagementController extends BaseController {
   static const String contentId = 'patients_content';
@@ -69,6 +70,26 @@ class PatientManagementController extends BaseController {
   /// Refresh patients (for pull-to-refresh)
   Future<void> refreshPatients() async {
     await loadPatients(showLoading: false);
+  }
+
+  /// Permanently delete a patient, then reload the current page.
+  Future<void> deletePatient(PatientDisplay patient) async {
+    await handleAsyncOperation(() async {
+      await _patientsRepository.deletePatient(patient.patient.id);
+    });
+
+    // Step back a page if this was the last patient on it
+    final remainingOnPage = _patients.length - 1;
+    if (remainingOnPage <= 0 && _currentPage > 1) {
+      _currentPage--;
+    }
+    await loadPatients(showLoading: false);
+
+    trackAnalyticsEvent('patient_deleted');
+    AppSnackBar.success(
+      title: 'Patient deleted',
+      message: '${patient.patient.fullName ?? 'Patient'} has been removed',
+    );
   }
 
   /// Update search query and reload

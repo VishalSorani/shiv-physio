@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../data/base_class/base_controller.dart';
 import '../../../data/modules/auth_repository.dart';
 import '../../../data/service/navigation_service/navigation_import.dart';
 import '../../../data/service/remote_config_service.dart';
 import '../../../screens/login/login_screen.dart';
+import '../../../utils/external_url.dart';
 import '../../../widgets/app_snackbar.dart';
 
 class UserSettingsController extends BaseController {
@@ -80,8 +80,8 @@ class UserSettingsController extends BaseController {
   /// Handle privacy policy - open URL from Remote Config
   Future<void> onPrivacyPolicy() async {
     try {
-      final privacyPolicyUrl = _remoteConfigService.getPrivacyPolicyUrl();
-      
+      final privacyPolicyUrl = _remoteConfigService.getPrivacyPolicyUrl().trim();
+
       if (privacyPolicyUrl.isEmpty) {
         AppSnackBar.error(
           title: 'Error',
@@ -90,23 +90,18 @@ class UserSettingsController extends BaseController {
         return;
       }
 
-      final uri = Uri.parse(privacyPolicyUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        );
-        
-        // Track analytics
-        trackAnalyticsEvent('privacy_policy_opened', parameters: {
-          'user_type': 'patient',
-        });
-      } else {
+      final opened = await launchExternalHttpUrl(privacyPolicyUrl);
+      if (!opened) {
         AppSnackBar.error(
           title: 'Error',
           message: 'Could not open privacy policy URL',
         );
+        return;
       }
+
+      trackAnalyticsEvent('privacy_policy_opened', parameters: {
+        'user_type': 'patient',
+      });
     } catch (e) {
       debugPrint('Error opening privacy policy: $e');
       AppSnackBar.error(

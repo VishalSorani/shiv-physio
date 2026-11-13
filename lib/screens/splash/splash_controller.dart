@@ -10,6 +10,7 @@ import '../../core/constants/app_constants.dart';
 import '../../data/base_class/base_controller.dart';
 import '../../data/modules/auth_repository.dart';
 import '../../data/service/storage_service.dart';
+import '../../data/service/push_notification_service.dart';
 import '../../data/service/remote_config_service.dart';
 import '../doctor_dashboard/doctor_dashboard_screen.dart';
 import '../login/login_screen.dart';
@@ -166,6 +167,11 @@ class SplashController extends BaseController with GetTickerProviderStateMixin {
       // Normal navigation flow
       final user = _storageService.getUser();
       if (user != null) {
+        // Keep this device registered for push notifications (runs in the
+        // background; also refreshes a token that changed while logged out).
+        // ignore: discarded_futures
+        PushNotificationService.instance.registerUser(user.id);
+
         // User is logged in, navigate to appropriate dashboard
         if (user.isDoctor) {
           navigationService.offAllToRoute(

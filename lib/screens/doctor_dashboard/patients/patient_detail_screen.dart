@@ -10,6 +10,14 @@ import '../../../data/models/enums.dart';
 import '../../../data/models/treatment_plan.dart';
 import '../../../data/models/user.dart' as app_models;
 import '../../../widgets/app_custom_app_bar.dart';
+import '../../../widgets/treatment_plan_attachments.dart';
+import '../bill_report/bill_report_binding.dart';
+import '../../../data/models/bill.dart';
+import '../../../widgets/app_bill_tile.dart';
+import '../../bills/bill_viewer_screen.dart';
+import '../bill_report/bill_report_screen.dart';
+import 'treatment_plan_form_binding.dart';
+import 'treatment_plan_form_screen.dart';
 import 'add_edit_patient_screen.dart';
 import 'add_edit_patient_binding.dart';
 import 'patient_detail_controller.dart';
@@ -82,6 +90,27 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
             ),
           ),
         ),
+        actions: [
+          GetBuilder<PatientDetailController>(
+            id: PatientDetailController.profileId,
+            builder: (controller) => IconButton(
+              tooltip: 'Generate bill',
+              onPressed: controller.patient == null
+                  ? null
+                  : () {
+                      HapticFeedback.lightImpact();
+                      _openBillGenerator(controller);
+                    },
+              icon: Icon(
+                Icons.receipt_long,
+                size: 22,
+                color: controller.patient == null
+                    ? Colors.grey
+                    : (isDark ? Colors.white : const Color(0xFF111518)),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         bottom: false,
@@ -138,6 +167,14 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
                               controller,
                               isDark,
                             ),
+                          ),
+                        ),
+                        // Bills Section
+                        SliverToBoxAdapter(
+                          child: GetBuilder<PatientDetailController>(
+                            id: PatientDetailController.billsId,
+                            builder: (controller) =>
+                                _buildBillsSection(context, controller, isDark),
                           ),
                         ),
                         // Tabs
@@ -936,6 +973,181 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
     );
   }
 
+  void _openBillGenerator(PatientDetailController controller) {
+    Get.to(
+      () => const BillReportScreen(),
+      binding: BillReportBinding(patient: controller.patient),
+    )?.then((_) => controller.loadBills());
+  }
+
+  Widget _buildBillsSection(
+    BuildContext context,
+    PatientDetailController controller,
+    bool isDark,
+  ) {
+    final bills = controller.bills;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.spacing4,
+        0,
+        AppConstants.spacing4,
+        AppConstants.spacing4,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                bills.isEmpty ? 'Bills' : 'Bills (${bills.length})',
+                style: TextStyle(
+                  fontSize: AppConstants.h4Size,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF111518),
+                ),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: controller.patient == null
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          _openBillGenerator(controller);
+                        },
+                  borderRadius: BorderRadius.circular(
+                    AppConstants.radiusMedium,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.spacing3,
+                      vertical: AppConstants.spacing2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusMedium,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add, size: 18, color: AppColors.primary),
+                        SizedBox(width: AppConstants.spacing1),
+                        Text(
+                          'New Bill',
+                          style: TextStyle(
+                            fontSize: AppConstants.body2Size,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacing3),
+          if (controller.billsLoading)
+            const Padding(
+              padding: EdgeInsets.all(AppConstants.spacing4),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (bills.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(AppConstants.spacing4),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : Colors.white,
+                borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+                border: Border.all(
+                  color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.receipt_long_outlined,
+                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
+                  ),
+                  const SizedBox(width: AppConstants.spacing3),
+                  Expanded(
+                    child: Text(
+                      'No bills yet. Saved bills appear here and in the patient\'s app.',
+                      style: TextStyle(
+                        fontSize: AppConstants.body2Size,
+                        color: isDark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (final bill in bills)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppConstants.spacing2),
+                child: AppBillTile(
+                  bill: bill,
+                  isDark: isDark,
+                  onTap: () => Get.to(() => BillViewerScreen(bill: bill)),
+                  onDelete: () =>
+                      _confirmDeleteBill(context, controller, bill, isDark),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteBill(
+    BuildContext context,
+    PatientDetailController controller,
+    Bill bill,
+    bool isDark,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+        title: Text(
+          'Delete bill?',
+          style: TextStyle(
+            color: isDark ? Colors.white : const Color(0xFF111518),
+          ),
+        ),
+        content: Text(
+          'This bill will be removed for both you and the patient. '
+          'This action cannot be undone.',
+          style: TextStyle(
+            color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              // ignore: discarded_futures
+              controller.deleteBill(bill).catchError((_) {});
+            },
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTreatmentPlanSection(
     BuildContext context,
     PatientDetailController controller,
@@ -968,7 +1180,7 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
                 child: InkWell(
                   onTap: () {
                     HapticFeedback.lightImpact();
-                    _showTreatmentPlanDialog(context, controller, isDark, null);
+                    _openTreatmentPlanForm(controller, null);
                   },
                   borderRadius: BorderRadius.circular(
                     AppConstants.radiusMedium,
@@ -1120,7 +1332,9 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
                                   height: AppConstants.spacing1 / 2,
                                 ),
                                 Text(
-                                  'Created ${_formatDate(plan.createdAt)}',
+                                  plan.attachments.isEmpty
+                                      ? 'Created ${_formatDate(plan.createdAt)}'
+                                      : 'Created ${_formatDate(plan.createdAt)} • ${plan.attachments.length} ${plan.attachments.length == 1 ? 'attachment' : 'attachments'}',
                                   style: TextStyle(
                                     fontSize: AppConstants.captionSize,
                                     color: isDark
@@ -1299,6 +1513,27 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
                 ),
               ),
             ],
+            if (plan.attachments.isNotEmpty) ...[
+              const SizedBox(height: AppConstants.spacing3),
+              Divider(
+                height: 1,
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+              ),
+              const SizedBox(height: AppConstants.spacing3),
+              Text(
+                'Attachments (${plan.attachments.length})',
+                style: TextStyle(
+                  fontSize: AppConstants.body1Size,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF111518),
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacing3),
+              TreatmentPlanAttachmentsView(
+                attachments: plan.attachments,
+                isDark: isDark,
+              ),
+            ],
             // Action buttons
             const SizedBox(height: AppConstants.spacing4),
             Divider(
@@ -1315,12 +1550,7 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
                   child: InkWell(
                     onTap: () {
                       HapticFeedback.lightImpact();
-                      _showTreatmentPlanDialog(
-                        context,
-                        controller,
-                        isDark,
-                        plan,
-                      );
+                      _openTreatmentPlanForm(controller, plan);
                     },
                     borderRadius: BorderRadius.circular(
                       AppConstants.radiusMedium,
@@ -1529,375 +1759,19 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
     }
   }
 
-  void _showTreatmentPlanDialog(
-    BuildContext context,
+  void _openTreatmentPlanForm(
     PatientDetailController controller,
-    bool isDark,
     TreatmentPlan? existingPlan,
   ) {
-    final isEditing = existingPlan != null;
-    final diagnosisController = TextEditingController(
-      text: existingPlan?.diagnosis ?? '',
-    );
-    final treatmentGoalsController = TextEditingController(
-      text: existingPlan?.treatmentGoals ?? '',
-    );
-    final treatmentPlanController = TextEditingController(
-      text: existingPlan?.treatmentPlan ?? '',
-    );
-    final notesController = TextEditingController(
-      text: existingPlan?.notes ?? '',
-    );
-    final durationController = TextEditingController(
-      text: existingPlan?.durationWeeks?.toString() ?? '',
-    );
-    final frequencyController = TextEditingController(
-      text: existingPlan?.frequencyPerWeek?.toString() ?? '',
-    );
-    final conditionsController = TextEditingController(
-      text: existingPlan?.medicalConditions?.join(', ') ?? '',
-    );
-    String selectedStatus = existingPlan?.status ?? 'active';
-
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-        ),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 700),
-          padding: const EdgeInsets.all(AppConstants.spacing5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isEditing ? 'Edit Treatment Plan' : 'Create Treatment Plan',
-                    style: TextStyle(
-                      fontSize: AppConstants.h3Size,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF111518),
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      Icons.close,
-                      color: isDark
-                          ? Colors.grey.shade400
-                          : Colors.grey.shade600,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spacing4),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTextField(
-                        'Diagnosis',
-                        diagnosisController,
-                        'e.g., Lower back pain, ACL injury',
-                        isDark,
-                        maxLines: 2,
-                      ),
-                      const SizedBox(height: AppConstants.spacing4),
-                      _buildTextField(
-                        'Medical Conditions (comma-separated)',
-                        conditionsController,
-                        'e.g., Hypertension, Diabetes',
-                        isDark,
-                      ),
-                      const SizedBox(height: AppConstants.spacing4),
-                      _buildTextField(
-                        'Treatment Goals',
-                        treatmentGoalsController,
-                        'e.g., Reduce pain, Improve mobility',
-                        isDark,
-                        maxLines: 3,
-                      ),
-                      const SizedBox(height: AppConstants.spacing4),
-                      _buildTextField(
-                        'Treatment Plan *',
-                        treatmentPlanController,
-                        'Detailed treatment plan including exercises, therapies, etc.',
-                        isDark,
-                        maxLines: 6,
-                        isRequired: true,
-                      ),
-                      const SizedBox(height: AppConstants.spacing4),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTextField(
-                              'Duration (weeks)',
-                              durationController,
-                              'e.g., 8',
-                              isDark,
-                              keyboardType: TextInputType.number,
-                            ),
-                          ),
-                          const SizedBox(width: AppConstants.spacing4),
-                          Expanded(
-                            child: _buildTextField(
-                              'Frequency/week',
-                              frequencyController,
-                              'e.g., 3',
-                              isDark,
-                              keyboardType: TextInputType.number,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppConstants.spacing4),
-                      _buildTextField(
-                        'Notes',
-                        notesController,
-                        'Additional notes and observations',
-                        isDark,
-                        maxLines: 4,
-                      ),
-                      if (isEditing) ...[
-                        const SizedBox(height: AppConstants.spacing4),
-                        _buildStatusDropdown(selectedStatus, isDark, (
-                          newStatus,
-                        ) {
-                          selectedStatus = newStatus;
-                        }),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spacing4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(
-                        color: isDark
-                            ? Colors.grey.shade400
-                            : Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.spacing2),
-                  ElevatedButton(
-                    onPressed: () async {
-                      if (treatmentPlanController.text.trim().isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Treatment plan is required'),
-                            backgroundColor: Colors.red,
-                          ),
-                        );
-                        return;
-                      }
-
-                      final conditions = conditionsController.text
-                          .split(',')
-                          .map((e) => e.trim())
-                          .where((e) => e.isNotEmpty)
-                          .toList();
-
-                      if (isEditing) {
-                        await controller.updateTreatmentPlan(
-                          treatmentPlanId: existingPlan.id,
-                          diagnosis: diagnosisController.text.trim().isEmpty
-                              ? null
-                              : diagnosisController.text.trim(),
-                          medicalConditions: conditions.isEmpty
-                              ? null
-                              : conditions,
-                          treatmentGoals:
-                              treatmentGoalsController.text.trim().isEmpty
-                              ? null
-                              : treatmentGoalsController.text.trim(),
-                          treatmentPlan: treatmentPlanController.text.trim(),
-                          durationWeeks: durationController.text.trim().isEmpty
-                              ? null
-                              : int.tryParse(durationController.text.trim()),
-                          frequencyPerWeek:
-                              frequencyController.text.trim().isEmpty
-                              ? null
-                              : int.tryParse(frequencyController.text.trim()),
-                          notes: notesController.text.trim().isEmpty
-                              ? null
-                              : notesController.text.trim(),
-                          status: selectedStatus,
-                        );
-                      } else {
-                        await controller.createTreatmentPlan(
-                          diagnosis: diagnosisController.text.trim().isEmpty
-                              ? null
-                              : diagnosisController.text.trim(),
-                          medicalConditions: conditions.isEmpty
-                              ? null
-                              : conditions,
-                          treatmentGoals:
-                              treatmentGoalsController.text.trim().isEmpty
-                              ? null
-                              : treatmentGoalsController.text.trim(),
-                          treatmentPlan: treatmentPlanController.text.trim(),
-                          durationWeeks: durationController.text.trim().isEmpty
-                              ? null
-                              : int.tryParse(durationController.text.trim()),
-                          frequencyPerWeek:
-                              frequencyController.text.trim().isEmpty
-                              ? null
-                              : int.tryParse(frequencyController.text.trim()),
-                          notes: notesController.text.trim().isEmpty
-                              ? null
-                              : notesController.text.trim(),
-                        );
-                      }
-
-                      if (context.mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(isEditing ? 'Update' : 'Create'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+    Get.to<TreatmentPlan>(
+      () => const TreatmentPlanFormScreen(),
+      binding: TreatmentPlanFormBinding(
+        patientId: controller.patientId,
+        existingPlan: existingPlan,
       ),
-    );
-  }
-
-  Widget _buildTextField(
-    String label,
-    TextEditingController controller,
-    String hint,
-    bool isDark, {
-    int maxLines = 1,
-    TextInputType? keyboardType,
-    bool isRequired = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: AppConstants.body2Size,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing2),
-        TextField(
-          controller: controller,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF111518),
-          ),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(
-              color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
-            ),
-            filled: true,
-            fillColor: isDark ? Colors.grey.shade800 : Colors.grey.shade50,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
-              borderSide: BorderSide(
-                color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-              ),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
-              borderSide: BorderSide(
-                color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
-              borderSide: const BorderSide(color: AppColors.primary, width: 2),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatusDropdown(
-    String currentStatus,
-    bool isDark,
-    ValueChanged<String> onChanged,
-  ) {
-    final statuses = ['active', 'completed', 'paused', 'cancelled'];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Status',
-          style: TextStyle(
-            fontSize: AppConstants.body2Size,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing2),
-        Container(
-          decoration: BoxDecoration(
-            color: isDark ? Colors.grey.shade800 : Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
-            border: Border.all(
-              color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-            ),
-          ),
-          child: DropdownButtonFormField<String>(
-            value: currentStatus,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spacing3,
-                vertical: AppConstants.spacing2,
-              ),
-              border: InputBorder.none,
-            ),
-            dropdownColor: isDark ? AppColors.surfaceDark : Colors.white,
-            style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF111518),
-            ),
-            items: statuses.map((status) {
-              return DropdownMenuItem<String>(
-                value: status,
-                child: Text(
-                  status[0].toUpperCase() + status.substring(1),
-                  style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF111518),
-                  ),
-                ),
-              );
-            }).toList(),
-            onChanged: (value) {
-              if (value != null) {
-                onChanged(value);
-              }
-            },
-          ),
-        ),
-      ],
-    );
+    )?.then((saved) {
+      if (saved != null) controller.onTreatmentPlanSaved(saved);
+    });
   }
 
   void _showDeleteConfirmationDialog(

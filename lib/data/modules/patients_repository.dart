@@ -1,9 +1,13 @@
+import 'dart:io';
 import 'dart:math';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../base_class/base_repository.dart';
 import '../models/patient_display.dart';
 import '../models/appointment.dart';
 import '../models/treatment_plan.dart';
+import '../models/treatment_plan_attachment.dart';
 import '../models/user.dart' as app_models;
 import '../service/storage_service.dart';
 
@@ -328,6 +332,7 @@ class PatientsRepository extends BaseRepository {
     int? durationWeeks,
     int? frequencyPerWeek,
     String? notes,
+    List<TreatmentPlanAttachment> attachments = const [],
   }) async {
     try {
       final doctorId = _getDoctorId();
@@ -350,6 +355,7 @@ class PatientsRepository extends BaseRepository {
             'frequency_per_week': frequencyPerWeek,
             'notes': notes,
             'status': 'active',
+            'attachments': attachments.map((a) => a.toJson()).toList(),
           })
           .select()
           .single();
@@ -374,6 +380,7 @@ class PatientsRepository extends BaseRepository {
     int? frequencyPerWeek,
     String? notes,
     String? status,
+    List<TreatmentPlanAttachment>? attachments,
   }) async {
     try {
       final doctorId = _getDoctorId();
@@ -395,6 +402,9 @@ class PatientsRepository extends BaseRepository {
         updateData['frequency_per_week'] = frequencyPerWeek;
       if (notes != null) updateData['notes'] = notes;
       if (status != null) updateData['status'] = status;
+      if (attachments != null) {
+        updateData['attachments'] = attachments.map((a) => a.toJson()).toList();
+      }
 
       final response = await _supabase
           .from('treatment_plans')
@@ -423,6 +433,21 @@ class PatientsRepository extends BaseRepository {
 
       logD('Deleting treatment plan: $treatmentPlanId');
 
+      List<TreatmentPlanAttachment> attachments = const [];
+      try {
+        final existing = await _supabase
+            .from('treatment_plans')
+            .select('attachments')
+            .eq('id', treatmentPlanId)
+            .eq('doctor_id', doctorId)
+            .maybeSingle();
+        attachments = TreatmentPlanAttachment.listFromJson(
+          existing?['attachments'],
+        );
+      } catch (e) {
+        logW('Could not read attachments before delete: $e');
+      }
+
       await _supabase
           .from('treatment_plans')
           .delete()
@@ -430,9 +455,193 @@ class PatientsRepository extends BaseRepository {
           .eq('doctor_id', doctorId);
 
       logI('Treatment plan deleted successfully');
+      await deleteTreatmentPlanAttachmentFiles(attachments);
     } catch (e) {
       logE('Error deleting treatment plan', error: e);
       handleRepositoryError(e);
+    }
+  }
+
+  /// Permanently delete a patient with their appointments, treatment plans
+  /// (and attachment files) and notifications.
+  Future<void> deletePatient(String patientId) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) {
+        throw Exception('No doctor ID found in storage');
+      }
+      if (patientId == doctorId) {
+        throw Exception('The doctor account cannot be deleted');
+      }
+
+      logD('Deleting patient: $patientId');
+
+      // Collect attachment files first; the rows are gone after the delete.
+      final plans = await _supabase
+          .from('treatment_plans')
+          .select('attachments')
+          .eq('patient_id', patientId);
+      final attachments = (plans as List)
+          .expand(
+            (row) => TreatmentPlanAttachment.listFromJson(row['attachments']),
+          )
+          .toList();
+
+      // Bill PDFs (rows are removed by ON DELETE CASCADE)
+      var billPaths = <String>[];
+      try {
+        final bills = await _supabase
+            .from('bills')
+            .select('storage_path')
+            .eq('patient_id', patientId);
+        billPaths = (bills as List)
+            .map((row) => row['storage_path']?.toString())
+            .whereType<String>()
+            .where((p) => p.isNotEmpty)
+            .toList();
+      } catch (e) {
+        logW('Could not read bill files before delete: $e');
+      }
+
+      await _supabase.rpc(
+        'delete_patient',
+        params: {'p_patient_id': patientId},
+      );
+
+      logI('Patient deleted: $patientId');
+      await deleteTreatmentPlanAttachmentFiles(attachments);
+      for (final path in billPaths) {
+        try {
+          await FirebaseStorage.instance.ref().child(path).delete();
+        } catch (e) {
+          logW('Could not delete bill file $path: $e');
+        }
+      }
+    } catch (e) {
+      logE('Error deleting patient', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Max size for a single treatment plan attachment (25 MB)
+  static const int maxAttachmentBytes = 25 * 1024 * 1024;
+
+  /// Upload picked photos/documents for a patient's treatment plan to
+  /// Firebase Storage and return their metadata.
+  Future<List<TreatmentPlanAttachment>> uploadTreatmentPlanAttachments({
+    required String patientId,
+    required List<PendingAttachment> files,
+    void Function(int uploaded, int total)? onFileUploaded,
+  }) async {
+    final uploaded = <TreatmentPlanAttachment>[];
+    try {
+      // Storage rules require a Firebase login; fail early with a clear message.
+      final firebaseUser = fb_auth.FirebaseAuth.instance.currentUser;
+      if (firebaseUser == null) {
+        throw Exception(
+          'Your session has expired. Please log out and sign in again.',
+        );
+      }
+      logD(
+        'Uploading attachments as Firebase UID ${firebaseUser.uid} '
+        '(app user ${_getDoctorId()})',
+      );
+
+      for (final file in files) {
+        final localFile = File(file.path);
+        if (!await localFile.exists()) {
+          throw Exception('File not found: ${file.name}');
+        }
+        if (file.sizeBytes > maxAttachmentBytes) {
+          throw Exception('${file.name} is larger than 25 MB');
+        }
+
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final storagePath = 'treatment_plans/$patientId/${timestamp}_$safeName';
+
+        logD('Uploading treatment plan attachment: $storagePath');
+        final ref = FirebaseStorage.instance.ref().child(storagePath);
+        final snapshot = await ref.putFile(
+          localFile,
+          SettableMetadata(contentType: _mimeTypeFor(file.extension)),
+        );
+        final url = await snapshot.ref.getDownloadURL();
+
+        uploaded.add(
+          TreatmentPlanAttachment(
+            name: file.name,
+            url: url,
+            storagePath: storagePath,
+            type: TreatmentPlanAttachment.typeForExtension(file.extension),
+            extension: file.extension,
+            sizeBytes: file.sizeBytes,
+            uploadedAt: DateTime.now(),
+          ),
+        );
+        onFileUploaded?.call(uploaded.length, files.length);
+      }
+      logI('Uploaded ${uploaded.length} treatment plan attachments');
+      return uploaded;
+    } catch (e) {
+      logE('Error uploading treatment plan attachments', error: e);
+      // Don't leave orphaned files behind if a later upload failed
+      await deleteTreatmentPlanAttachmentFiles(uploaded);
+      if (e is FirebaseException && e.code == 'unauthorized') {
+        logE(
+          'Storage rules denied upload for Firebase UID '
+          '${fb_auth.FirebaseAuth.instance.currentUser?.uid}. '
+          'Check isDoctor() UID in storage.rules.',
+        );
+        handleRepositoryError(
+          Exception(
+            'You do not have permission to upload files. '
+            'Please contact support.',
+          ),
+        );
+      }
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Delete attachment files from Firebase Storage (best effort).
+  Future<void> deleteTreatmentPlanAttachmentFiles(
+    List<TreatmentPlanAttachment> attachments,
+  ) async {
+    for (final attachment in attachments) {
+      final path = attachment.storagePath;
+      if (path == null || path.isEmpty) continue;
+      try {
+        await FirebaseStorage.instance.ref().child(path).delete();
+      } catch (e) {
+        logW('Could not delete attachment file $path: $e');
+      }
+    }
+  }
+
+  String _mimeTypeFor(String extension) {
+    switch (extension.toLowerCase()) {
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'heic':
+        return 'image/heic';
+      case 'pdf':
+        return 'application/pdf';
+      case 'ppt':
+        return 'application/vnd.ms-powerpoint';
+      case 'pptx':
+        return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      case 'doc':
+        return 'application/msword';
+      case 'docx':
+        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      default:
+        return 'application/octet-stream';
     }
   }
 

@@ -617,22 +617,41 @@ class FirebaseChatClient extends ChatConversationClient {
         throw Exception('You are not a participant in this conversation');
       }
 
-      // Delete all messages
-      final batch = _firestore.batch();
-      final messagesSnapshot = await _messagesCollection(conversationId).get();
-
-      for (final doc in messagesSnapshot.docs) {
-        batch.delete(doc.reference);
+      // 1) Delete shared photos/files first. Storage rules check the
+      //    conversation document for membership, so it must still exist.
+      try {
+        final folder = await _storage
+            .ref()
+            .child(COLLECTION_CONVERSATIONS)
+            .child(conversationId)
+            .listAll();
+        for (final item in folder.items) {
+          try {
+            await item.delete();
+          } catch (e) {
+            log('Could not delete chat file ${item.fullPath}: $e');
+          }
+        }
+      } catch (e) {
+        log('Could not list chat files for $conversationId: $e');
       }
 
-      // Delete the conversation document
-      batch.delete(_conversationsCollection.doc(conversationId));
+      // 2) Delete messages in chunks (a Firestore batch allows max 500 ops)
+      const chunkSize = 400;
+      while (true) {
+        final page =
+            await _messagesCollection(conversationId).limit(chunkSize).get();
+        if (page.docs.isEmpty) break;
+        final batch = _firestore.batch();
+        for (final doc in page.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        if (page.docs.length < chunkSize) break;
+      }
 
-      // Commit the batch
-      await batch.commit();
-
-      // Note: In a production app, this would be better handled by a Firebase Cloud Function
-      // to ensure all subcollections are properly deleted
+      // 3) Delete the conversation document
+      await _conversationsCollection.doc(conversationId).delete();
     } catch (e) {
       log('Error deleting conversation: $e');
       rethrow;

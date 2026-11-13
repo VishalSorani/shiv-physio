@@ -72,12 +72,16 @@ class DoctorChatListScreen extends BaseScreenView<DoctorChatListController> {
     final avatar = controller.getConversationAvatar(conversation);
     final lastMessage = conversation.lastMessage;
 
-    return Material(
+    final item = Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();
           controller.onConversationTap(conversation);
+        },
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          _showConversationOptions(context, controller, conversation, isDark);
         },
         borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
         child: AnimatedContainer(
@@ -202,6 +206,177 @@ class DoctorChatListScreen extends BaseScreenView<DoctorChatListController> {
         ),
       ),
     );
+
+    // Swipe left to delete
+    return Dismissible(
+      key: ValueKey('conversation_${conversation.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsets.only(bottom: AppConstants.spacing2),
+        padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing6),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: Colors.red,
+          borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.delete_outline, color: Colors.white),
+            SizedBox(width: AppConstants.spacing2),
+            Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+      // Deletion happens inside the confirm step; the controller removes the
+      // item from the list, so nothing more is needed on dismiss.
+      confirmDismiss: (_) =>
+          _confirmDeleteConversation(context, controller, conversation, isDark),
+      child: item,
+    );
+  }
+
+  void _showConversationOptions(
+    BuildContext context,
+    DoctorChatListController controller,
+    BaseConversationModel conversation,
+    bool isDark,
+  ) {
+    final title = controller.getConversationTitle(conversation);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppConstants.radiusLarge),
+        ),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppConstants.spacing3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppConstants.spacing5,
+                  AppConstants.spacing2,
+                  AppConstants.spacing5,
+                  AppConstants.spacing2,
+                ),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: AppConstants.body1Size,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.chat_bubble_outline),
+                title: const Text('Open chat'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  controller.onConversationTap(conversation);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                title: const Text(
+                  'Delete chat',
+                  style: TextStyle(color: Colors.red),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  // ignore: discarded_futures
+                  _confirmDeleteConversation(
+                    context,
+                    controller,
+                    conversation,
+                    isDark,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Asks for confirmation, deletes, and returns whether it was deleted.
+  Future<bool> _confirmDeleteConversation(
+    BuildContext context,
+    DoctorChatListController controller,
+    BaseConversationModel conversation,
+    bool isDark,
+  ) async {
+    final title = controller.getConversationTitle(conversation);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
+        ),
+        icon: const Icon(Icons.delete_forever, color: Colors.red, size: 36),
+        title: Text(
+          'Delete chat with $title?',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: isDark ? Colors.white : AppColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          'All messages and photos in this chat will be permanently deleted '
+          'for both you and the patient. This action cannot be undone.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              Navigator.of(dialogContext).pop(true);
+            },
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return false;
+
+    try {
+      await controller.deleteConversation(conversation);
+      return true;
+    } catch (_) {
+      // Error already shown by the controller
+      return false;
+    }
   }
 
   String _formatTime(DateTime timestamp) {

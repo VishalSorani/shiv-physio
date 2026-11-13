@@ -25,3 +25,7 @@ doc/api/
 
 .flutter-plugins
 .flutter-plugins-dependencies
+
+# Firebase service account keys (never commit)
+*firebase-adminsdk*.json
+*service-account*.json

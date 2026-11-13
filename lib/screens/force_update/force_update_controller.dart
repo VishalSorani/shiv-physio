@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../data/base_class/base_controller.dart';
 import '../../data/service/remote_config_service.dart';
+import '../../utils/external_url.dart';
 import '../../widgets/app_snackbar.dart';
 
 class ForceUpdateController extends BaseController {
@@ -81,13 +80,8 @@ class ForceUpdateController extends BaseController {
   }
 
   Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-    } else {
+    final opened = await launchExternalHttpUrl(url);
+    if (!opened) {
       throw Exception('Could not launch $url');
     }
   }

@@ -1,95 +1,44 @@
-import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../base_class/base_repository.dart';
 import '../models/appointment.dart';
 import '../models/notification.dart' as notification_model;
 import '../models/user.dart' as model;
 import '../service/storage_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Repository for sending push notifications via OneSignal
+/// Push and in-app notifications.
 ///
-/// NOTE: This implementation uses OneSignal REST API directly.
-/// For production, consider using a backend service or Supabase Edge Functions
-/// to keep the OneSignal REST API key secure.
+/// Sending goes through the `send-push` Supabase Edge Function
+/// (supabase/functions/send-push). It verifies the caller's Firebase ID token,
+/// saves the in-app notification row and delivers the push with Firebase Cloud
+/// Messaging (HTTP v1). No push credentials are stored in the app.
 class NotificationRepository extends BaseRepository {
+  static const String _sendPushFunction = 'send-push';
+
   final SupabaseClient _supabase;
-  final Dio _dio;
-
-  // OneSignal REST API endpoint
-  static const String _onesignalApiUrl =
-      'https://onesignal.com/api/v1/notifications';
-
-  // OneSignal App ID
-  static const String _onesignalAppId = '534bfa2f-3aad-4158-8c0f-2fdec84feae3';
-
-  // TODO: IMPORTANT - Configure OneSignal REST API Key
-  //
-  // To send notifications, you need to:
-  // 1. Get your REST API Key from OneSignal Dashboard:
-  //    Settings > Keys & IDs > REST API Key
-  // 2. Store it securely (environment variables, backend service, or secure storage)
-  // 3. Replace 'YOUR_REST_API_KEY_HERE' with your actual REST API Key
-  //
-  // For production, consider:
-  // - Using Supabase Edge Functions to send notifications (keeps API key secure)
-  // - Storing the key in environment variables
-  // - Using a backend service to handle notifications
-  //
-  // Current implementation uses OneSignal REST API directly from the app.
-  // This is functional but less secure than using a backend service.
-  static const String _onesignalRestApiKey =
-      'os_v2_app_knf7ulz2vvavrdapf7pmqt7k4o2j36mesvqels4vd5f52tvdsd6ujqb6hiil2445nuzm4hni56efakd7ifqcdkhrlxjhqhxd3gzi7ky';
-
   final StorageService _storageService;
 
   NotificationRepository({
     required SupabaseClient supabase,
     required StorageService storageService,
-    Dio? dio,
   }) : _supabase = supabase,
-       _storageService = storageService,
-       _dio = dio ?? Dio();
+       _storageService = storageService;
 
-  /// Get user's OneSignal ID from database
-  Future<String?> getUserOneSignalId(String userId) async {
+  /// The clinic's (single) doctor id
+  Future<String?> getDoctorId() async {
     try {
-      final response = await _supabase
-          .from('users')
-          .select('onesignal_id')
-          .eq('id', userId)
-          .maybeSingle();
-
-      if (response == null) {
-        return null;
-      }
-
-      return response['onesignal_id'] as String?;
+      final doctorId = (await _supabase.rpc('get_doctor_id'))?.toString();
+      return (doctorId == null || doctorId.isEmpty) ? null : doctorId;
     } catch (e) {
-      logE('Error fetching user OneSignal ID', error: e);
+      logE('Error fetching doctor id', error: e);
       return null;
     }
   }
 
-  /// Get doctor's OneSignal ID
-  Future<String?> getDoctorOneSignalId() async {
-    try {
-      final doctorIdResponse = await _supabase.rpc('get_doctor_id');
-      final doctorId = doctorIdResponse?.toString();
-
-      if (doctorId == null || doctorId.isEmpty) {
-        return null;
-      }
-
-      return await getUserOneSignalId(doctorId);
-    } catch (e) {
-      logE('Error fetching doctor OneSignal ID', error: e);
-      return null;
-    }
-  }
-
-  /// Send notification to a specific user by OneSignal ID
+  /// Save an in-app notification for [userId] and push it to their device.
+  /// Returns true when the push was delivered to FCM.
   Future<bool> sendNotificationToUser({
-    required String onesignalId,
     required String userId,
     required String title,
     required String message,
@@ -98,82 +47,33 @@ class NotificationRepository extends BaseRepository {
     Map<String, dynamic>? data,
   }) async {
     try {
-      if (_onesignalRestApiKey == 'YOUR_REST_API_KEY_HERE') {
-        logW('OneSignal REST API key not configured. Notification not sent.');
+      final idToken = await fb_auth.FirebaseAuth.instance.currentUser
+          ?.getIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        logW('Not signed in to Firebase; notification not sent');
         return false;
       }
 
-      final payload = {
-        'app_id': _onesignalAppId,
-        'include_player_ids': [onesignalId],
-        'headings': {'en': title},
-        'contents': {'en': message},
-        if (data != null) 'data': data,
-      };
-
-      final response = await _dio.post(
-        _onesignalApiUrl,
-        data: payload,
-        options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Basic $_onesignalRestApiKey',
-          },
-        ),
+      final response = await _supabase.functions.invoke(
+        _sendPushFunction,
+        headers: {'Authorization': 'Bearer $idToken'},
+        body: {
+          'user_id': userId,
+          'title': title,
+          'body': message,
+          'type': notificationType,
+          'related_id': relatedId,
+          'data': data ?? <String, dynamic>{},
+        },
       );
 
-      if (response.statusCode == 200) {
-        logI('Notification sent successfully to user: $onesignalId');
-
-        // Save notification to database
-        await saveNotificationToDatabase(
-          userId: userId,
-          title: title,
-          message: message,
-          notificationType: notificationType,
-          relatedId: relatedId,
-          data: data,
-          onesignalId: onesignalId,
-        );
-
-        return true;
-      } else {
-        logW('Failed to send notification. Status: ${response.statusCode}');
-        return false;
-      }
+      final result = response.data;
+      final pushed = result is Map && result['pushed'] == true;
+      logI('Notification "$notificationType" to $userId: $result');
+      return pushed;
     } catch (e) {
       logE('Error sending notification', error: e);
       return false;
-    }
-  }
-
-  /// Save notification to database
-  Future<void> saveNotificationToDatabase({
-    required String userId,
-    required String title,
-    required String message,
-    required String notificationType,
-    String? relatedId,
-    Map<String, dynamic>? data,
-    String? onesignalId,
-  }) async {
-    try {
-      final notificationData = {
-        'user_id': userId,
-        'title': title,
-        'message': message,
-        'notification_type': notificationType,
-        'related_id': relatedId,
-        'data': data,
-        'onesignal_id': onesignalId,
-        'sent_at': DateTime.now().toUtc().toIso8601String(),
-      };
-
-      await _supabase.from('notifications').insert(notificationData);
-      logI('Notification saved to database for user: $userId');
-    } catch (e) {
-      logE('Error saving notification to database', error: e);
-      // Don't throw - notification save failure shouldn't break the flow
     }
   }
 
@@ -287,14 +187,13 @@ class NotificationRepository extends BaseRepository {
   }) async {
     try {
       // Send to doctor
-      final doctorOneSignalId = await getDoctorOneSignalId();
-      if (doctorOneSignalId != null) {
+      final doctorId = await getDoctorId() ?? appointment.doctorId;
+      {
         final patientName = patient.fullName ?? 'A patient';
         final formattedDate = _formatDateTime(appointment.startAt);
 
         await sendNotificationToUser(
-          onesignalId: doctorOneSignalId,
-          userId: appointment.doctorId,
+          userId: doctorId,
           title: 'New Appointment Request',
           message:
               '$patientName has requested an appointment on $formattedDate',
@@ -309,14 +208,10 @@ class NotificationRepository extends BaseRepository {
       }
 
       // Send to patient
-      final patientOneSignalId = await getUserOneSignalId(
-        appointment.patientId,
-      );
-      if (patientOneSignalId != null) {
+      {
         final formattedDate = _formatDateTime(appointment.startAt);
 
         await sendNotificationToUser(
-          onesignalId: patientOneSignalId,
           userId: appointment.patientId,
           title: 'Appointment Requested',
           message:
@@ -347,13 +242,11 @@ class NotificationRepository extends BaseRepository {
           cancelledBy.fullName ?? (isDoctor ? 'Doctor' : 'Patient');
 
       // Determine who to notify
-      String? targetOneSignalId;
       String title;
       String message;
 
       if (isDoctor) {
         // Doctor cancelled - notify patient
-        targetOneSignalId = await getUserOneSignalId(appointment.patientId);
         title = 'Appointment Cancelled';
         message =
             'Your appointment on ${_formatDateTime(appointment.startAt)} has been cancelled by $cancelledByName';
@@ -362,7 +255,6 @@ class NotificationRepository extends BaseRepository {
         }
       } else {
         // Patient cancelled - notify doctor
-        targetOneSignalId = await getDoctorOneSignalId();
         title = 'Appointment Cancelled';
         message =
             '$cancelledByName has cancelled the appointment on ${_formatDateTime(appointment.startAt)}';
@@ -371,12 +263,11 @@ class NotificationRepository extends BaseRepository {
         }
       }
 
-      if (targetOneSignalId != null) {
+      {
         final targetUserId = isDoctor
             ? appointment.patientId
-            : appointment.doctorId;
+            : (await getDoctorId() ?? appointment.doctorId);
         await sendNotificationToUser(
-          onesignalId: targetOneSignalId,
           userId: targetUserId,
           title: title,
           message: message,
@@ -401,14 +292,10 @@ class NotificationRepository extends BaseRepository {
     required model.User patient,
   }) async {
     try {
-      final patientOneSignalId = await getUserOneSignalId(
-        appointment.patientId,
-      );
-      if (patientOneSignalId != null) {
+      {
         final formattedDate = _formatDateTime(appointment.startAt);
 
         await sendNotificationToUser(
-          onesignalId: patientOneSignalId,
           userId: appointment.patientId,
           title: 'Appointment Confirmed',
           message: 'Your appointment on $formattedDate has been confirmed',
@@ -433,10 +320,7 @@ class NotificationRepository extends BaseRepository {
     String? reason,
   }) async {
     try {
-      final patientOneSignalId = await getUserOneSignalId(
-        appointment.patientId,
-      );
-      if (patientOneSignalId != null) {
+      {
         final formattedDate = _formatDateTime(appointment.startAt);
         var message =
             'Your appointment request for $formattedDate has been declined';
@@ -445,7 +329,6 @@ class NotificationRepository extends BaseRepository {
         }
 
         await sendNotificationToUser(
-          onesignalId: patientOneSignalId,
           userId: appointment.patientId,
           title: 'Appointment Declined',
           message: message,

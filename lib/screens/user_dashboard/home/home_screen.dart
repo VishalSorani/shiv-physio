@@ -131,6 +131,14 @@ class HomeScreen extends BaseScreenView<HomeController> {
                                     onTap: controller.onChatTap,
                                   ),
                                 ),
+                                const SizedBox(width: AppConstants.spacing3),
+                                Expanded(
+                                  child: AppQuickActionButton(
+                                    icon: Icons.receipt_long,
+                                    label: 'Bills',
+                                    onTap: controller.onBillsTap,
+                                  ),
+                                ),
                               ],
                             ),
                           ],

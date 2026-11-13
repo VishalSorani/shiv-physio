@@ -7,6 +7,7 @@ import '../../../data/base_class/base_controller.dart';
 import '../../../data/chat/model/base_conversation_model.dart';
 import '../../../data/modules/chat_repository.dart';
 import '../../../data/service/storage_service.dart';
+import '../../../widgets/app_snackbar.dart';
 import 'chat_conversation_screen.dart';
 
 class DoctorChatListController extends BaseController {
@@ -80,6 +81,23 @@ class DoctorChatListController extends BaseController {
         'conversationId': conversation.id,
         'conversation': conversation,
       },
+    );
+  }
+
+  /// Delete a conversation with all its messages and files
+  Future<void> deleteConversation(BaseConversationModel conversation) async {
+    final title = getConversationTitle(conversation);
+    await handleAsyncOperation(() async {
+      await _chatRepository.deleteConversation(conversation.id);
+    });
+    _conversations.removeWhere((c) => c.id == conversation.id);
+    update([conversationListId, emptyStateId]);
+    // ignore: discarded_futures
+    _loadUnreadCount();
+    trackAnalyticsEvent('chat_conversation_deleted');
+    AppSnackBar.success(
+      title: 'Chat deleted',
+      message: 'Conversation with $title has been deleted',
     );
   }
 

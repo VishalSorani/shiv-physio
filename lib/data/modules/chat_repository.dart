@@ -288,6 +288,18 @@ class ChatRepository extends BaseRepository {
     }
   }
 
+  /// Delete a whole conversation (messages and shared files) for everyone
+  Future<void> deleteConversation(String conversationId) async {
+    try {
+      logD('Deleting conversation: $conversationId');
+      await _chatClient.deleteConversation(conversationId);
+      logI('Conversation deleted successfully');
+    } catch (e) {
+      logE('Error deleting conversation', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
   /// Get conversation by ID
   Future<BaseConversationModel> getConversation(String conversationId) async {
     try {

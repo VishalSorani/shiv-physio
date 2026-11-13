@@ -58,5 +58,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Shiv Physio needs access to your photos so you can attach images to profiles, chats and treatment records.</string>
 </dict>
 </plist>

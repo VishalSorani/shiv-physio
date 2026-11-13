@@ -11,6 +11,7 @@ class StorageService {
 
   static const String _tokenKey = '@storage_Key';
   static const String _userDataKey = '@user_Data';
+  static const String _billReportSettingsKey = '@bill_report_settings';
 
   StorageService(this._storageProvider);
 
@@ -33,6 +34,18 @@ class StorageService {
     }
     logger('getUser: $userData');
     return User.fromJson(userData);
+  }
+
+  /// Last-used doctor/clinic details and fee for the bill report generator
+  Map<String, dynamic>? getBillReportSettings() {
+    final data = _storageProvider.read<Map<String, dynamic>>(
+      _billReportSettingsKey,
+    );
+    return data == null ? null : Map<String, dynamic>.from(data);
+  }
+
+  Future<void> setBillReportSettings(Map<String, dynamic> settings) async {
+    await _storageProvider.write(_billReportSettingsKey, settings);
   }
 
   /// Checks if user data is present in storage

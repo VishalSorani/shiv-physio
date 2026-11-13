@@ -5,7 +5,7 @@ import '../base_class/base_repository.dart';
 import '../models/token.dart';
 import '../models/user.dart' as model;
 import '../service/storage_service.dart';
-import '../service/onesignal_service.dart';
+import '../service/push_notification_service.dart';
 import '../service/firebase_service.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:google_sign_in/google_sign_in.dart';
@@ -48,9 +48,9 @@ class AuthRepository extends BaseRepository {
 
   /// Sign in with Google.
   ///
-  /// NOTE: This is the single entry point used by the LoginController.
-  /// Returns the User object (stored in StorageService) and isDoctor status.
-  Future<bool> signInWithGoogle() async {
+  /// Returns whether the signed-in user is a doctor.
+  /// Returns null when the user dismisses the Google account sheet.
+  Future<bool?> signInWithGoogle() async {
     try {
       await _ensureGoogleInitialized();
 
@@ -69,8 +69,8 @@ class AuthRepository extends BaseRepository {
           avatarUrl: currentUser.photoURL,
         );
 
-        // Update OneSignal ID if available
-        await _updateOneSignalId(currentUser.uid);
+        // Register this device for push notifications (FCM)
+        await PushNotificationService.instance.registerUser(currentUser.uid);
 
         await _storageService.setUser(user);
         return user.isDoctor;
@@ -126,11 +126,16 @@ class AuthRepository extends BaseRepository {
         avatarUrl: firebaseUser.photoURL,
       );
 
-      // 6) Update OneSignal ID if available
-      await _updateOneSignalId(firebaseUser.uid);
+      // 6) Register this device for push notifications (FCM)
+      await PushNotificationService.instance.registerUser(firebaseUser.uid);
 
       await _storageService.setUser(user);
       return user.isDoctor;
+    } on GoogleSignInException catch (e, stackTrace) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return null;
+      }
+      handleRepositoryError(e, stackTrace);
     } catch (e, stackTrace) {
       handleRepositoryError(e, stackTrace);
     }
@@ -223,41 +228,17 @@ class AuthRepository extends BaseRepository {
     }
   }
 
-  /// Update OneSignal ID in database
-  Future<void> _updateOneSignalId(String userId) async {
-    try {
-      // Check if OneSignal is initialized
-      if (!OneSignalService.isInitialized) {
-        logW('OneSignal not initialized, skipping OneSignal ID update');
-        return;
-      }
-
-      // Get OneSignal player ID
-      final oneSignalService = OneSignalService.instance;
-      final playerId = await oneSignalService.getPlayerId();
-
-      if (playerId == null || playerId.isEmpty) {
-        logW('OneSignal player ID not available, skipping update');
-        return;
-      }
-
-      // Update OneSignal ID in Supabase
-      await _supabase
-          .from('users')
-          .update({'onesignal_id': playerId})
-          .eq('id', userId);
-
-      logI('OneSignal ID updated for user: $userId');
-    } catch (e) {
-      logE('Error updating OneSignal ID', error: e);
-      // Don't throw - OneSignal ID update failure shouldn't break login
-    }
-  }
-
   /// Sign out from Firebase and clear all stored data
   Future<void> signOut() async {
     try {
       logD('Signing out user');
+
+      // 0. Stop push notifications to this device for this account
+      final signedInUserId =
+          _firebaseAuth.currentUser?.uid ?? _storageService.getUser()?.id;
+      if (signedInUserId != null) {
+        await PushNotificationService.instance.unregisterUser(signedInUserId);
+      }
 
       // 1. Sign out from Firebase Auth
       await _firebaseAuth.signOut();

@@ -20,12 +20,12 @@ import 'package:shiv_physio_app/data/modules/profile_repository.dart';
 import 'package:shiv_physio_app/data/modules/doctor_home_repository.dart';
 import 'package:shiv_physio_app/data/modules/appointments_repository.dart';
 import 'package:shiv_physio_app/data/modules/patients_repository.dart';
+import 'package:shiv_physio_app/data/modules/bills_repository.dart';
 import 'package:shiv_physio_app/data/modules/content_repository.dart';
 import 'package:shiv_physio_app/data/modules/notification_repository.dart';
 import 'package:shiv_physio_app/data/modules/chat_repository.dart';
 import 'package:shiv_physio_app/data/chat/chat_provider.dart';
 import 'package:shiv_physio_app/data/chat/chat_clients/firebase_chat_client.dart';
-import 'package:dio/dio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:google_sign_in/google_sign_in.dart';
@@ -133,7 +133,6 @@ Future<void> init() async {
     () => NotificationRepository(
       supabase: Get.find<SupabaseClient>(),
       storageService: Get.find<StorageService>(),
-      dio: Dio(),
     ),
     fenix: true,
   );
@@ -151,6 +150,15 @@ Future<void> init() async {
     () => PatientsRepository(
       supabase: Get.find<SupabaseClient>(),
       storageService: Get.find<StorageService>(),
+    ),
+    fenix: true,
+  );
+
+  Get.lazyPut<BillsRepository>(
+    () => BillsRepository(
+      supabase: Get.find<SupabaseClient>(),
+      storageService: Get.find<StorageService>(),
+      notificationRepository: Get.find<NotificationRepository>(),
     ),
     fenix: true,
   );

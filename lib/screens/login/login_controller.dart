@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../core/constants/app_constants.dart';
 import '../../data/base_class/base_controller.dart';
 import '../../data/modules/auth_repository.dart';
 import '../../data/service/remote_config_service.dart';
 import '../../data/service/storage_service.dart';
+import '../../utils/external_url.dart';
 import '../../widgets/app_snackbar.dart';
 import '../doctor_dashboard/doctor_dashboard_screen.dart';
 import '../user_dashboard/user_dashboard_screen.dart';
@@ -170,12 +169,16 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
     update([buttonId]);
 
     try {
-      final bool isDoctor = await handleAsyncOperationWithOnlyErrorHandling(
+      final bool? isDoctor = await handleAsyncOperationWithOnlyErrorHandling(
         () async {
           return await _authRepository.signInWithGoogle();
         },
         showMaintenanceDialog: false,
       );
+
+      if (isDoctor == null) {
+        return;
+      }
 
       await _safeHaptic(() => HapticFeedback.lightImpact());
 
@@ -240,8 +243,8 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
   Future<void> onTermsTap() async {
     await _safeHaptic(() => HapticFeedback.selectionClick());
     try {
-      final termsUrl = _remoteConfigService.getTermsOfServiceUrl();
-      
+      final termsUrl = _remoteConfigService.getTermsOfServiceUrl().trim();
+
       if (termsUrl.isEmpty) {
         AppSnackBar.error(
           title: 'Error',
@@ -250,23 +253,18 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
         return;
       }
 
-      final uri = Uri.parse(termsUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        );
-        
-        // Track analytics
-        trackAnalyticsEvent('terms_of_service_opened', parameters: {
-          'source': 'login_screen',
-        });
-      } else {
+      final opened = await launchExternalHttpUrl(termsUrl);
+      if (!opened) {
         AppSnackBar.error(
           title: 'Error',
           message: 'Could not open Terms of Service URL',
         );
+        return;
       }
+
+      trackAnalyticsEvent('terms_of_service_opened', parameters: {
+        'source': 'login_screen',
+      });
     } catch (e) {
       debugPrint('Error opening Terms of Service: $e');
       AppSnackBar.error(
@@ -279,8 +277,8 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
   Future<void> onPrivacyTap() async {
     await _safeHaptic(() => HapticFeedback.selectionClick());
     try {
-      final privacyUrl = _remoteConfigService.getPrivacyPolicyUrl();
-      
+      final privacyUrl = _remoteConfigService.getPrivacyPolicyUrl().trim();
+
       if (privacyUrl.isEmpty) {
         AppSnackBar.error(
           title: 'Error',
@@ -289,23 +287,18 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
         return;
       }
 
-      final uri = Uri.parse(privacyUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        );
-        
-        // Track analytics
-        trackAnalyticsEvent('privacy_policy_opened', parameters: {
-          'source': 'login_screen',
-        });
-      } else {
+      final opened = await launchExternalHttpUrl(privacyUrl);
+      if (!opened) {
         AppSnackBar.error(
           title: 'Error',
           message: 'Could not open Privacy Policy URL',
         );
+        return;
       }
+
+      trackAnalyticsEvent('privacy_policy_opened', parameters: {
+        'source': 'login_screen',
+      });
     } catch (e) {
       debugPrint('Error opening Privacy Policy: $e');
       AppSnackBar.error(

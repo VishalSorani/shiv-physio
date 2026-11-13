@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shiv_physio_app/core/di/injection.dart'
@@ -5,7 +6,8 @@ import 'package:shiv_physio_app/core/di/injection.dart'
 import 'package:shiv_physio_app/core/constants/supabase_config.dart';
 import 'package:shiv_physio_app/data/service/firebase_service.dart';
 import 'package:shiv_physio_app/data/service/theme_service.dart';
-import 'package:shiv_physio_app/data/service/onesignal_service.dart';
+import 'package:shiv_physio_app/data/service/push_notification_service.dart';
+import 'package:shiv_physio_app/data/service/storage_service.dart';
 import 'package:shiv_physio_app/data/service/remote_config_service.dart';
 import 'package:shiv_physio_app/routes/route_imports.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/home/home_controller.dart';
@@ -14,10 +16,21 @@ import 'package:shiv_physio_app/screens/doctor_dashboard/home/home_controller.da
     as doctor_home;
 import 'package:shiv_physio_app/screens/doctor_dashboard/appointments/appointments_controller.dart'
     as doctor_appointments;
+import 'package:shiv_physio_app/screens/doctor_dashboard/doctor_dashboard_controller.dart';
+import 'package:shiv_physio_app/screens/doctor_dashboard/notifications/notifications_binding.dart';
+import 'package:shiv_physio_app/screens/doctor_dashboard/notifications/notifications_screen.dart';
+import 'package:shiv_physio_app/screens/force_update/force_update_screen.dart';
+import 'package:shiv_physio_app/screens/login/login_screen.dart';
+import 'package:shiv_physio_app/screens/splash/splash_screen.dart';
+import 'package:shiv_physio_app/screens/user_dashboard/bills/my_bills_binding.dart';
+import 'package:shiv_physio_app/screens/user_dashboard/bills/my_bills_screen.dart';
+import 'package:shiv_physio_app/screens/user_dashboard/notifications/notifications_binding.dart';
+import 'package:shiv_physio_app/screens/user_dashboard/notifications/notifications_screen.dart';
+import 'package:shiv_physio_app/screens/user_dashboard/profile_setup/profile_setup_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Handle foreground notification - refresh screens
-void _handleForegroundNotification(dynamic notification) {
+/// Push received while the app is open - refresh the visible screens
+void _handleForegroundNotification(RemoteMessage message) {
   try {
     // Refresh user home screen if controller exists
     try {
@@ -57,23 +70,62 @@ void _handleForegroundNotification(dynamic notification) {
   }
 }
 
-/// Handle notification opened
-void _handleNotificationOpened(dynamic result) {
+/// User tapped a push notification (app open, in background or closed).
+Future<void> _handleNotificationTap(Map<String, dynamic> data) async {
   try {
-    // Extract notification data if available
-    final data = (result as dynamic).notification?.additionalData;
-    if (data != null) {
-      // Handle navigation based on notification type
-      // TODO: Implement navigation logic
+    // When the tap launched the app, wait for splash/login to finish.
+    const notReady = {
+      '',
+      '/',
+      SplashScreen.splashScreen,
+      LoginScreen.loginScreen,
+      ForceUpdateScreen.forceUpdateScreen,
+      ProfileSetupScreen.profileSetupScreen,
+    };
+    for (var i = 0; i < 40 && notReady.contains(Get.currentRoute); i++) {
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    if (notReady.contains(Get.currentRoute)) return;
+
+    final user = Get.find<StorageService>().getUser();
+    if (user == null) return;
+    final type = data['type']?.toString() ?? '';
+
+    if (user.isDoctor) {
+      if (type == 'appointment_booked' || type == 'appointment_cancelled') {
+        // Open the Appointments tab with the requests
+        if (Get.isRegistered<DoctorDashboardController>()) {
+          // Back to the dashboard (root) before switching tabs
+          Get.until((route) => route.isFirst);
+          Get.find<DoctorDashboardController>().onBottomNavTap(
+            DoctorDashboardController.appointmentsTabIndex,
+          );
+          return;
+        }
+      }
+      Get.to(
+        () => const DoctorNotificationsScreen(),
+        binding: DoctorNotificationsBinding(),
+      );
+    } else if (type == 'bill_created') {
+      Get.to(() => const MyBillsScreen(), binding: MyBillsBinding());
+    } else {
+      Get.to(
+        () => const NotificationsScreen(),
+        binding: NotificationsBinding(),
+      );
     }
   } catch (e) {
-    debugPrint('Error handling notification opened: $e');
+    debugPrint('Error handling notification tap: $e');
   }
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await FirebaseAppService.initialize();
+
+  // Push messages received while the app is in the background or closed
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   // Initialize Remote Config for force update checking
   try {
@@ -94,18 +146,22 @@ void main() async {
     anonKey: SupabaseConfig.anonKey,
   );
 
-  // Initialize OneSignal with notification handlers
+  await dependenciesInjection.init();
+
+  // Push notifications (Firebase Cloud Messaging, Android only for now)
   try {
-    await OneSignalService.initialize(
-      onNotificationReceived: _handleForegroundNotification,
-      onNotificationOpened: _handleNotificationOpened,
+    await PushNotificationService.instance.initialize(
+      onForegroundMessage: _handleForegroundNotification,
+      onNotificationTap: (data) {
+        // ignore: discarded_futures
+        _handleNotificationTap(data);
+      },
     );
   } catch (e) {
-    // OneSignal initialization failure shouldn't break the app
-    debugPrint('OneSignal initialization failed: $e');
+    // Push setup failure shouldn't break the app
+    debugPrint('Push notification initialization failed: $e');
   }
 
-  await dependenciesInjection.init();
   runApp(const MyApp());
 }
 

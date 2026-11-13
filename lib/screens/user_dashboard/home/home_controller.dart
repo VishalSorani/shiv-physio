@@ -17,6 +17,8 @@ import '../../user_dashboard/notifications/notifications_screen.dart';
 import '../../user_dashboard/notifications/notifications_binding.dart';
 import '../../user_dashboard/user_dashboard_controller.dart';
 import '../../user_dashboard/user_dashboard_screen.dart';
+import '../bills/my_bills_binding.dart';
+import '../bills/my_bills_screen.dart';
 
 class HomeController extends BaseController {
   static const String contentId = 'home_content';
@@ -260,6 +262,10 @@ class HomeController extends BaseController {
     navigationService.navigateToRoute(
       BookAppointmentScreen.bookAppointmentScreen,
     );
+  }
+
+  void onBillsTap() {
+    Get.to(() => const MyBillsScreen(), binding: MyBillsBinding());
   }
 
   void onHistoryTap() {

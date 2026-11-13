@@ -1,4 +1,5 @@
 import 'model_parsers.dart';
+import 'treatment_plan_attachment.dart';
 
 /// Data model for Supabase table: `public.treatment_plans`
 class TreatmentPlan {
@@ -13,6 +14,7 @@ class TreatmentPlan {
   final int? frequencyPerWeek; // Number of sessions per week
   final String? notes; // Additional notes/observations
   final String status; // active, completed, paused, cancelled
+  final List<TreatmentPlanAttachment> attachments; // Photos & documents
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -28,13 +30,14 @@ class TreatmentPlan {
     this.frequencyPerWeek,
     this.notes,
     this.status = 'active',
+    this.attachments = const [],
     required this.createdAt,
     required this.updatedAt,
   });
 
   factory TreatmentPlan.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
-    
+
     // Parse medical conditions array
     List<String>? medicalConditions;
     if (json['medical_conditions'] != null) {
@@ -61,6 +64,7 @@ class TreatmentPlan {
           : null,
       notes: ModelParsers.stringOrNull(json['notes']),
       status: (json['status'] ?? 'active').toString(),
+      attachments: TreatmentPlanAttachment.listFromJson(json['attachments']),
       createdAt: ModelParsers.dateTime(json['created_at'], fallback: now),
       updatedAt: ModelParsers.dateTime(json['updated_at'], fallback: now),
     );
@@ -79,6 +83,7 @@ class TreatmentPlan {
       'frequency_per_week': frequencyPerWeek,
       'notes': notes,
       'status': status,
+      'attachments': attachments.map((a) => a.toJson()).toList(),
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -96,6 +101,7 @@ class TreatmentPlan {
     int? frequencyPerWeek,
     String? notes,
     String? status,
+    List<TreatmentPlanAttachment>? attachments,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -111,6 +117,7 @@ class TreatmentPlan {
       frequencyPerWeek: frequencyPerWeek ?? this.frequencyPerWeek,
       notes: notes ?? this.notes,
       status: status ?? this.status,
+      attachments: attachments ?? this.attachments,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -121,4 +128,3 @@ class TreatmentPlan {
   bool get isPaused => status == 'paused';
   bool get isCancelled => status == 'cancelled';
 }
-
