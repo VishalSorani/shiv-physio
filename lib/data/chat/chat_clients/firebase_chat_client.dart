@@ -42,7 +42,8 @@ class FirebaseChatClient extends ChatConversationClient {
 
   CollectionReference _messagesCollection(String conversationId) =>
       _firestore.collection(
-          '$COLLECTION_CONVERSATIONS/$conversationId/$COLLECTION_MESSAGES');
+        '$COLLECTION_CONVERSATIONS/$conversationId/$COLLECTION_MESSAGES',
+      );
 
   CollectionReference get _reportsCollection =>
       _firestore.collection(COLLECTION_REPORTS);
@@ -132,8 +133,10 @@ class FirebaseChatClient extends ChatConversationClient {
       final conversation = ChatConversation(
         id: conversationId,
         participantIds: participantIds,
-        participantData: participantDataMap.map((key, value) =>
-            MapEntry(key, ConversationParticipant.fromJson(value))),
+        participantData: participantDataMap.map(
+          (key, value) =>
+              MapEntry(key, ConversationParticipant.fromJson(value)),
+        ),
         title: title,
         createdAt: now,
         lastMessage: null,
@@ -168,8 +171,9 @@ class FirebaseChatClient extends ChatConversationClient {
       _checkLoggedIn();
 
       // Get the conversation to check permissions and update it afterward
-      final conversationDoc =
-          await _conversationsCollection.doc(conversationId).get();
+      final conversationDoc = await _conversationsCollection
+          .doc(conversationId)
+          .get();
 
       if (!conversationDoc.exists) {
         throw Exception('Conversation not found');
@@ -188,8 +192,9 @@ class FirebaseChatClient extends ChatConversationClient {
       // Check if user is blocked (for 1:1 chats)
       if (!conversation.isGroupChat &&
           conversation.participantIds.length == 2) {
-        final otherUserId =
-            conversation.getOtherParticipantIds(senderId).firstOrNull;
+        final otherUserId = conversation
+            .getOtherParticipantIds(senderId)
+            .firstOrNull;
 
         if (otherUserId != null) {
           if (conversation.hasUserBlocked(otherUserId, senderId)) {
@@ -210,7 +215,8 @@ class FirebaseChatClient extends ChatConversationClient {
           final role = participantData.role;
           if (role.isSendingRestricted()) {
             throw Exception(
-                'You do not have permission to send messages in this group');
+              'You do not have permission to send messages in this group',
+            );
           }
         }
       }
@@ -236,9 +242,9 @@ class FirebaseChatClient extends ChatConversationClient {
       );
 
       // Save message
-      await _messagesCollection(conversationId)
-          .doc(messageId)
-          .set(message.toJson());
+      await _messagesCollection(
+        conversationId,
+      ).doc(messageId).set(message.toJson());
 
       // Create last message object for conversation
       final lastMessage = LastMessage(
@@ -254,16 +260,15 @@ class FirebaseChatClient extends ChatConversationClient {
       final conversationRef = _conversationsCollection.doc(conversationId);
 
       // Update last message
-      batch.update(conversationRef, {
-        'lastMessage': lastMessage.toJson(),
-      });
+      batch.update(conversationRef, {'lastMessage': lastMessage.toJson()});
 
       // Increment unread count for all other participants
       for (final participantId in conversation.participantIds) {
         if (participantId != senderId) {
           batch.update(conversationRef, {
-            'participantData.$participantId.unreadCount':
-                FieldValue.increment(1),
+            'participantData.$participantId.unreadCount': FieldValue.increment(
+              1,
+            ),
           });
         }
       }
@@ -309,8 +314,9 @@ class FirebaseChatClient extends ChatConversationClient {
     try {
       _checkLoggedIn();
 
-      final docSnapshot =
-          await _conversationsCollection.doc(conversationId).get();
+      final docSnapshot = await _conversationsCollection
+          .doc(conversationId)
+          .get();
 
       if (!docSnapshot.exists) {
         throw Exception('Conversation not found');
@@ -336,14 +342,15 @@ class FirebaseChatClient extends ChatConversationClient {
     try {
       _checkLoggedIn();
 
-      Query query = _messagesCollection(conversationId)
-          .orderBy('timestamp', descending: true)
-          .limit(limit);
+      Query query = _messagesCollection(
+        conversationId,
+      ).orderBy('timestamp', descending: true).limit(limit);
 
       if (lastMessageId != null) {
         // Get the document snapshot for the last message ID
-        final lastMessageDoc =
-            await _messagesCollection(conversationId).doc(lastMessageId).get();
+        final lastMessageDoc = await _messagesCollection(
+          conversationId,
+        ).doc(lastMessageId).get();
 
         if (lastMessageDoc.exists) {
           query = query.startAfterDocument(lastMessageDoc);
@@ -400,9 +407,9 @@ class FirebaseChatClient extends ChatConversationClient {
       //   });
       // }
       // Get all messages in the conversation
-      final messagesSnapshot = await _messagesCollection(conversationId)
-          .orderBy('timestamp', descending: true)
-          .get();
+      final messagesSnapshot = await _messagesCollection(
+        conversationId,
+      ).orderBy('timestamp', descending: true).get();
 
       // Filter messages where readStatus doesn't contain userId or readStatus doesn't exist
       final unreadMessages = messagesSnapshot.docs.where((doc) {
@@ -412,7 +419,9 @@ class FirebaseChatClient extends ChatConversationClient {
       }).toList();
 
       if (unreadMessages.isEmpty) {
-        log('No unread messages found for user $userId in conversation $conversationId');
+        log(
+          'No unread messages found for user $userId in conversation $conversationId',
+        );
         return;
       }
 
@@ -421,9 +430,7 @@ class FirebaseChatClient extends ChatConversationClient {
       final timestamp = now.millisecondsSinceEpoch;
 
       for (final doc in unreadMessages) {
-        batch.update(doc.reference, {
-          'readStatus.$userId': timestamp,
-        });
+        batch.update(doc.reference, {'readStatus.$userId': timestamp});
       }
 
       // for (final doc in unreadMessages.docs) {
@@ -453,8 +460,9 @@ class FirebaseChatClient extends ChatConversationClient {
       _checkLoggedIn();
 
       // Get the message to check permissions
-      final messageDoc =
-          await _messagesCollection(conversationId).doc(messageId).get();
+      final messageDoc = await _messagesCollection(
+        conversationId,
+      ).doc(messageId).get();
 
       if (!messageDoc.exists) {
         throw Exception('Message not found');
@@ -493,13 +501,16 @@ class FirebaseChatClient extends ChatConversationClient {
 
   /// Helper method to update the last message after deletion
   Future<void> _updateLastMessageAfterDeletion(
-      String conversationId, String messageId) async {
+    String conversationId,
+    String messageId,
+  ) async {
     try {
       // Find the previous message
       final previousMessages = await _messagesCollection(conversationId)
           .orderBy('timestamp', descending: true)
           .limit(
-              2) // Get two messages because one might be the one we just deleted
+            2,
+          ) // Get two messages because one might be the one we just deleted
           .get();
 
       if (previousMessages.docs.length > 1) {
@@ -553,8 +564,9 @@ class FirebaseChatClient extends ChatConversationClient {
       _checkLoggedIn();
 
       // Get the message to check permissions
-      final messageDoc =
-          await _messagesCollection(conversationId).doc(messageId).get();
+      final messageDoc = await _messagesCollection(
+        conversationId,
+      ).doc(messageId).get();
 
       if (!messageDoc.exists) {
         throw Exception('Message not found');
@@ -639,8 +651,9 @@ class FirebaseChatClient extends ChatConversationClient {
       // 2) Delete messages in chunks (a Firestore batch allows max 500 ops)
       const chunkSize = 400;
       while (true) {
-        final page =
-            await _messagesCollection(conversationId).limit(chunkSize).get();
+        final page = await _messagesCollection(
+          conversationId,
+        ).limit(chunkSize).get();
         if (page.docs.isEmpty) break;
         final batch = _firestore.batch();
         for (final doc in page.docs) {
@@ -661,7 +674,9 @@ class FirebaseChatClient extends ChatConversationClient {
   /// Get unread message count for a user in a specific conversation
   @override
   Future<int> getUnreadMessageCount(
-      String conversationId, String userId) async {
+    String conversationId,
+    String userId,
+  ) async {
     try {
       _checkLoggedIn();
 
@@ -681,10 +696,9 @@ class FirebaseChatClient extends ChatConversationClient {
         throw Exception('User is not logged in');
       }
 
-      return _messagesCollection(conversationId)
-          .orderBy('timestamp', descending: true)
-          .snapshots()
-          .map((snapshot) {
+      return _messagesCollection(
+        conversationId,
+      ).orderBy('timestamp', descending: true).snapshots().map((snapshot) {
         markMessagesAsRead(conversationId, currentUserId!);
 
         return snapshot.docs.map((doc) {
@@ -708,10 +722,9 @@ class FirebaseChatClient extends ChatConversationClient {
         throw Exception('User is not logged in');
       }
 
-      return _conversationsCollection
-          .doc(conversationId)
-          .snapshots()
-          .map((snapshot) {
+      return _conversationsCollection.doc(conversationId).snapshots().map((
+        snapshot,
+      ) {
         if (!snapshot.exists) {
           throw Exception('Conversation not found');
         }
@@ -748,10 +761,7 @@ class FirebaseChatClient extends ChatConversationClient {
 
   /// Update user's online status
   @override
-  Future<void> updateOnlineStatus(
-    String userId,
-    bool isOnline,
-  ) async {
+  Future<void> updateOnlineStatus(String userId, bool isOnline) async {
     try {
       _checkLoggedIn();
 
@@ -858,8 +868,9 @@ class FirebaseChatClient extends ChatConversationClient {
 
       // Update the user's blocked list
       await _conversationsCollection.doc(conversationId).update({
-        'participantData.$userId.blockedUsers':
-            FieldValue.arrayUnion([blockedUserId]),
+        'participantData.$userId.blockedUsers': FieldValue.arrayUnion([
+          blockedUserId,
+        ]),
       });
     } catch (e) {
       log('Error blocking user: $e');
@@ -887,8 +898,9 @@ class FirebaseChatClient extends ChatConversationClient {
 
       // Update the user's blocked list
       await _conversationsCollection.doc(conversationId).update({
-        'participantData.$userId.blockedUsers':
-            FieldValue.arrayRemove([blockedUserId]),
+        'participantData.$userId.blockedUsers': FieldValue.arrayRemove([
+          blockedUserId,
+        ]),
       });
     } catch (e) {
       log('Error unblocking user: $e');
@@ -978,10 +990,7 @@ class FirebaseChatClient extends ChatConversationClient {
 
   /// Add a user to a group conversation
   @override
-  Future<void> addUserToGroup(
-    String conversationId,
-    String userId,
-  ) async {
+  Future<void> addUserToGroup(String conversationId, String userId) async {
     try {
       _checkLoggedIn();
 
@@ -1019,10 +1028,7 @@ class FirebaseChatClient extends ChatConversationClient {
 
   /// Remove a user from a group conversation
   @override
-  Future<void> removeUserFromGroup(
-    String conversationId,
-    String userId,
-  ) async {
+  Future<void> removeUserFromGroup(String conversationId, String userId) async {
     try {
       _checkLoggedIn();
 
@@ -1042,7 +1048,8 @@ class FirebaseChatClient extends ChatConversationClient {
       if (userId != currentUserId &&
           !conversation.canUserAdminister(currentUserId)) {
         throw Exception(
-            'You do not have permission to remove users from this group');
+          'You do not have permission to remove users from this group',
+        );
       }
 
       // Remove user from participants
@@ -1068,10 +1075,7 @@ class FirebaseChatClient extends ChatConversationClient {
 
   /// Make a user admin of a group conversation
   @override
-  Future<void> makeUserAdmin(
-    String conversationId,
-    String userId,
-  ) async {
+  Future<void> makeUserAdmin(String conversationId, String userId) async {
     try {
       _checkLoggedIn();
 
@@ -1148,10 +1152,7 @@ class FirebaseChatClient extends ChatConversationClient {
 
   /// Leave a group conversation
   @override
-  Future<void> leaveGroup(
-    String conversationId,
-    String userId,
-  ) async {
+  Future<void> leaveGroup(String conversationId, String userId) async {
     try {
       _checkLoggedIn();
 
@@ -1247,10 +1248,12 @@ class FirebaseChatClient extends ChatConversationClient {
 
         for (final doc in emailQuery.docs) {
           if (!userIds.contains(doc.id)) {
-            users.add(ChatUser.fromJson({
-              'id': doc.id,
-              ...doc.data() as Map<String, dynamic>,
-            }));
+            users.add(
+              ChatUser.fromJson({
+                'id': doc.id,
+                ...doc.data() as Map<String, dynamic>,
+              }),
+            );
             userIds.add(doc.id);
           }
         }
@@ -1295,9 +1298,9 @@ class FirebaseChatClient extends ChatConversationClient {
       _checkLoggedIn();
 
       // Add the reaction
-      await _messagesCollection(conversationId).doc(messageId).update({
-        'reactions.$userId': reaction,
-      });
+      await _messagesCollection(
+        conversationId,
+      ).doc(messageId).update({'reactions.$userId': reaction});
     } catch (e) {
       log('Error adding reaction: $e');
       rethrow;
@@ -1315,9 +1318,9 @@ class FirebaseChatClient extends ChatConversationClient {
       _checkLoggedIn();
 
       // Remove the reaction
-      await _messagesCollection(conversationId).doc(messageId).update({
-        'reactions.$userId': FieldValue.delete(),
-      });
+      await _messagesCollection(
+        conversationId,
+      ).doc(messageId).update({'reactions.$userId': FieldValue.delete()});
     } catch (e) {
       log('Error removing reaction: $e');
       rethrow;
@@ -1325,9 +1328,7 @@ class FirebaseChatClient extends ChatConversationClient {
   }
 
   @override
-  Future<bool> checkUserExists(
-    String userId,
-  ) async {
+  Future<bool> checkUserExists(String userId) async {
     try {
       _checkLoggedIn();
 
@@ -1422,10 +1423,7 @@ class FirebaseChatClient extends ChatConversationClient {
 
       for (final doc in querySnapshot.docs) {
         final userData = doc.data() as Map<String, dynamic>;
-        users[doc.id] = ChatUser.fromJson({
-          'id': doc.id,
-          ...userData,
-        });
+        users[doc.id] = ChatUser.fromJson({'id': doc.id, ...userData});
       }
     }
 
@@ -1477,8 +1475,9 @@ class FirebaseChatClient extends ChatConversationClient {
     }
 
     // Check if we need to fetch any missing users
-    final List<String> missingUserIds =
-        allParticipantIds.where((id) => !chatUsers.containsKey(id)).toList();
+    final List<String> missingUserIds = allParticipantIds
+        .where((id) => !chatUsers.containsKey(id))
+        .toList();
 
     if (missingUserIds.isNotEmpty) {
       final newUsers = await getChatUsersByIds(missingUserIds);
@@ -1640,45 +1639,46 @@ class FirebaseChatClient extends ChatConversationClient {
           .where('participantIds', arrayContains: userId)
           .snapshots()
           .asyncMap((snapshot) async {
-        final List<BaseConversationModel> conversations = [];
-        final Set<String> allParticipantIds = {};
+            final List<BaseConversationModel> conversations = [];
+            final Set<String> allParticipantIds = {};
 
-        // Extract all participant IDs from all conversations
-        for (final doc in snapshot.docs) {
-          final conversation = ChatConversation.fromJson({
-            'id': doc.id,
-            ...doc.data() as Map<String, dynamic>,
+            // Extract all participant IDs from all conversations
+            for (final doc in snapshot.docs) {
+              final conversation = ChatConversation.fromJson({
+                'id': doc.id,
+                ...doc.data() as Map<String, dynamic>,
+              });
+              allParticipantIds.addAll(conversation.participantIds);
+            }
+
+            // Fetch any missing user data
+            final List<String> missingUserIds = allParticipantIds
+                .where((id) => !chatUsersMap.containsKey(id))
+                .toList();
+
+            if (missingUserIds.isNotEmpty) {
+              final newUsers = await getChatUsersByIds(missingUserIds);
+              chatUsersMap.addAll(newUsers);
+            }
+
+            // Convert each conversation document to a BaseConversationModel
+            for (final doc in snapshot.docs) {
+              final conversation = ChatConversation.fromJson({
+                'id': doc.id,
+                ...doc.data() as Map<String, dynamic>,
+              });
+
+              final baseConversation =
+                  FirebaseDataFactory.createBaseConversation(
+                    conversation,
+                    chatUsersMap,
+                  );
+
+              conversations.add(baseConversation);
+            }
+
+            return conversations;
           });
-          allParticipantIds.addAll(conversation.participantIds);
-        }
-
-        // Fetch any missing user data
-        final List<String> missingUserIds = allParticipantIds
-            .where((id) => !chatUsersMap.containsKey(id))
-            .toList();
-
-        if (missingUserIds.isNotEmpty) {
-          final newUsers = await getChatUsersByIds(missingUserIds);
-          chatUsersMap.addAll(newUsers);
-        }
-
-        // Convert each conversation document to a BaseConversationModel
-        for (final doc in snapshot.docs) {
-          final conversation = ChatConversation.fromJson({
-            'id': doc.id,
-            ...doc.data() as Map<String, dynamic>,
-          });
-
-          final baseConversation = FirebaseDataFactory.createBaseConversation(
-            conversation,
-            chatUsersMap,
-          );
-
-          conversations.add(baseConversation);
-        }
-
-        return conversations;
-      });
     } catch (e) {
       log('Error listening to all conversations: $e');
       rethrow;
@@ -1709,7 +1709,8 @@ class FirebaseChatClient extends ChatConversationClient {
     if (Platform.isAndroid) {
       String downloadsPath =
           await ExternalPath.getExternalStoragePublicDirectory(
-              ExternalPath.DIRECTORY_DOWNLOAD);
+            ExternalPath.DIRECTORY_DOWNLOAD,
+          );
       return '$downloadsPath/$fileName';
     } else {
       // iOS fallback: use Documents directory

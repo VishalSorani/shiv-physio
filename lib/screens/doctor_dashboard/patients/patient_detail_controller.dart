@@ -14,6 +14,7 @@ import '/data/modules/bills_repository.dart';
 import '/data/modules/chat_repository.dart';
 import '/data/modules/exercise_repository.dart';
 import '/data/modules/patients_repository.dart';
+import '/screens/doctor_dashboard/patients/case_report_screen.dart';
 import '/screens/doctor_dashboard/chat/chat_conversation_screen.dart';
 import '/screens/doctor_dashboard/doctor_dashboard_controller.dart';
 import '/screens/doctor_dashboard/patients/add_edit_patient_binding.dart';
@@ -306,6 +307,27 @@ class PatientDetailController extends BaseController {
   }
 
   // --- Documents ---
+
+  Future<void> onAttendanceTap() async {
+    final patient = _patient;
+    if (patient == null) return;
+    await _dashboard.openAttendance(patient: patient);
+    await loadPatientData();
+  }
+
+  void onCaseReportTap() {
+    final patient = _patient;
+    if (patient == null) return;
+    trackAnalyticsEvent('case_report_opened');
+    Get.to(
+      () => CaseReportScreen(
+        patient: patient,
+        visits: _visits,
+        plans: _plans,
+        exercises: _exercises,
+      ),
+    );
+  }
 
   void onUploadTap() => onTabChanged(PatientTab.documents.index);
 

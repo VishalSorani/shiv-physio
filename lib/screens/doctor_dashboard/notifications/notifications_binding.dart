@@ -6,10 +6,7 @@ class DoctorNotificationsBinding extends Bindings {
   @override
   void dependencies() {
     Get.put<DoctorNotificationsController>(
-      DoctorNotificationsController(
-        Get.find<NotificationRepository>(),
-      ),
+      DoctorNotificationsController(Get.find<NotificationRepository>()),
     );
   }
 }
-

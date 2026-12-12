@@ -12,6 +12,7 @@ import 'package:shiv_physio_app/data/service/backend/backend_api_service.dart';
 import 'package:shiv_physio_app/data/service/firebase_service.dart';
 import 'package:shiv_physio_app/data/service/navigation_service/navigation_import.dart';
 import 'package:shiv_physio_app/data/service/network_service.dart';
+import 'package:shiv_physio_app/data/service/remote_config_service.dart';
 import 'package:shiv_physio_app/data/service/storage_service.dart';
 import 'package:shiv_physio_app/data/service/theme_service.dart';
 import 'package:shiv_physio_app/data/modules/auth_repository.dart';
@@ -57,6 +58,12 @@ Future<void> init() async {
   // Register StorageService
   Get.lazyPut<StorageService>(
     () => StorageService(Get.find<StorageProvider>()),
+    fenix: true,
+  );
+
+  // Remote config, set up in main(); the doctor's More page finds it here
+  Get.lazyPut<RemoteConfigService>(
+    () => RemoteConfigService.instance,
     fenix: true,
   );
 

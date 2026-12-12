@@ -47,15 +47,16 @@ class PatientsRepository extends BaseRepository {
 
       final planIds = await _activePlanPatientIds(filter);
       final from = (page - 1) * limit;
-      final rows = await _patientQuery(
-        _supabase.from('users').select(),
-        searchQuery: searchQuery,
-        filter: filter,
-        activePlanIds: planIds,
-      )
-          .order('full_name', ascending: true)
-          .order('id')
-          .range(from, from + limit - 1);
+      final rows =
+          await _patientQuery(
+                _supabase.from('users').select(),
+                searchQuery: searchQuery,
+                filter: filter,
+                activePlanIds: planIds,
+              )
+              .order('full_name', ascending: true)
+              .order('id')
+              .range(from, from + limit - 1);
       final patients = rows.map(app_models.User.fromJson).toList();
       if (patients.isEmpty) return [];
 
@@ -720,7 +721,7 @@ class PatientsRepository extends BaseRepository {
       logD('Generated unique patient ID: $patientId');
 
       // 2. Create user in Supabase
-      final now = DateTime.now().toIso8601String();
+      final now = DateTime.now().toUtc().toIso8601String();
       final userData = <String, dynamic>{
         'id': patientId,
         'is_doctor': false,
@@ -802,7 +803,7 @@ class PatientsRepository extends BaseRepository {
         'age': age,
         'gender': gender,
         'address': address,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
       final response = await _supabase

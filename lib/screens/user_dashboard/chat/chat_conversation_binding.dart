@@ -15,4 +15,3 @@ class UserChatConversationBinding extends Bindings {
     );
   }
 }
-

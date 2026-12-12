@@ -142,15 +142,21 @@ class SplashController extends BaseController with GetTickerProviderStateMixin {
       try {
         final remoteConfigService = RemoteConfigService.instance;
         if (RemoteConfigService.isInitialized) {
-          final isForceUpdateRequired =
-              await remoteConfigService.isForceUpdateRequired();
+          final isForceUpdateRequired = await remoteConfigService
+              .isForceUpdateRequired();
 
           if (isForceUpdateRequired) {
             // Track analytics event
-            trackAnalyticsEvent('force_update_required', parameters: {
-              'current_version': (await package_info_plus.PackageInfo.fromPlatform()).version,
-              'required_version': remoteConfigService.getRequiredMinimumVersion(),
-            });
+            trackAnalyticsEvent(
+              'force_update_required',
+              parameters: {
+                'current_version':
+                    (await package_info_plus.PackageInfo.fromPlatform())
+                        .version,
+                'required_version': remoteConfigService
+                    .getRequiredMinimumVersion(),
+              },
+            );
 
             navigationService.offAllToRoute(
               ForceUpdateScreen.forceUpdateScreen,
@@ -181,7 +187,8 @@ class SplashController extends BaseController with GetTickerProviderStateMixin {
         } else {
           // For patients, check if profile is complete
           final authRepository = Get.find<AuthRepository>();
-          final isProfileComplete = await authRepository.isUserProfileComplete();
+          final isProfileComplete = await authRepository
+              .isUserProfileComplete();
           if (isProfileComplete) {
             navigationService.offAllToRoute(
               UserDashboardScreen.userDashboardScreen,

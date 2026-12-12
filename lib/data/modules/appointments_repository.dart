@@ -464,6 +464,71 @@ class AppointmentsRepository extends BaseRepository {
         'doctor_note': note,
       });
 
+  /// Attendance: record that [patient] came (or did not come) at [start].
+  /// Works for any time of today or an earlier day, also outside the slots.
+  Future<Appointment> recordAttendance({
+    required model.User patient,
+    required DateTime start,
+    required DateTime end,
+    required bool came,
+    String? note,
+  }) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) throw Exception('No doctor ID found in storage');
+      final response = await _supabase
+          .from('appointments')
+          .insert({
+            'patient_id': patient.id,
+            'doctor_id': doctorId,
+            'start_at': start.toUtc().toIso8601String(),
+            'end_at': end.toUtc().toIso8601String(),
+            'status':
+                (came ? AppointmentStatus.completed : AppointmentStatus.noShow)
+                    .toDb(),
+            'booked_for': 'self',
+            'reason': 'Follow-up session',
+            'doctor_note': came ? note : null,
+          })
+          .select()
+          .single();
+      logI('Attendance saved for ${patient.id}');
+      return Appointment.fromJson(response);
+    } catch (e) {
+      logE('Error saving attendance', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Change a visit to came / did not come. A note replaces the old one only
+  /// when given.
+  Future<void> setAttendance(
+    String appointmentId, {
+    required bool came,
+    String? note,
+  }) => _setOutcome(appointmentId, {
+    'status': (came ? AppointmentStatus.completed : AppointmentStatus.noShow)
+        .toDb(),
+    if (note != null) 'doctor_note': note.isEmpty ? null : note,
+  });
+
+  /// Delete a visit entered by mistake.
+  Future<void> deleteVisit(String appointmentId) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) throw Exception('No doctor ID found in storage');
+      await _supabase
+          .from('appointments')
+          .delete()
+          .eq('id', appointmentId)
+          .eq('doctor_id', doctorId);
+      logI('Appointment $appointmentId deleted');
+    } catch (e) {
+      logE('Error deleting appointment', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
   Future<void> markNoShow(String appointmentId) =>
       _setOutcome(appointmentId, {'status': AppointmentStatus.noShow.toDb()});
 

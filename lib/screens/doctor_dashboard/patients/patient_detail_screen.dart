@@ -37,6 +37,11 @@ class PatientDetailScreen extends BaseScreenView<PatientDetailController> {
                   onTap: c.onEditTap,
                 ),
                 AppIconButton(
+                  AppIcons.document,
+                  tooltip: 'Case report'.tr,
+                  onTap: c.onCaseReportTap,
+                ),
+                AppIconButton(
                   AppIcons.chat,
                   tooltip: 'Chat'.tr,
                   onTap: c.onChatTap,
@@ -171,6 +176,7 @@ class _Actions extends StatelessWidget {
       (AppIcons.calendar, 'Book'.tr, controller.onBookTap),
       (AppIcons.receipt, 'Bill'.tr, controller.onBillTap),
       (AppIcons.pulse, 'Exercise'.tr, controller.onAssignTap),
+      (AppIcons.check, 'Attendance'.tr, controller.onAttendanceTap),
       (AppIcons.upload, 'Upload'.tr, controller.onUploadTap),
     ];
     return Row(

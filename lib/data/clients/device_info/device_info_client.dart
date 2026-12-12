@@ -247,5 +247,5 @@ class DeviceInfoClient implements DeviceInfoProvider {
 }
 
 // Don't forget to add these dependencies to your pubspec.yaml:
-  // device_info_plus: ^11.3.3
-  // package_info_plus: ^8.3.0
+// device_info_plus: ^11.3.3
+// package_info_plus: ^8.3.0

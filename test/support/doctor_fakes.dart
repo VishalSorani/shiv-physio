@@ -130,6 +130,30 @@ class DoctorAppointments extends FakeAppointments {
     String? note,
   }) async => calls.add('complete $appointmentId $note');
   @override
+  Future<Appointment> recordAttendance({
+    required User patient,
+    required DateTime start,
+    required DateTime end,
+    required bool came,
+    String? note,
+  }) async {
+    calls.add(
+      'attendance ${patient.id} ${came ? 'came' : 'missed'} '
+      '${start.hour}:${start.minute.toString().padLeft(2, '0')} $note',
+    );
+    return visit('new', patient, start, AppointmentStatus.completed)
+        .appointment;
+  }
+  @override
+  Future<void> setAttendance(
+    String appointmentId, {
+    required bool came,
+    String? note,
+  }) async => calls.add('set $appointmentId ${came ? 'came' : 'missed'}');
+  @override
+  Future<void> deleteVisit(String appointmentId) async =>
+      calls.add('delete $appointmentId');
+  @override
   Future<void> bookForPatient({
     required User patient,
     required AvailableSlot slot,
@@ -270,6 +294,7 @@ class DoctorContent extends FakeContent {
   @override
   Future<List<ContentItem>> getContentItems({
     ContentCategory? categoryFilter,
+    bool includeExerciseDemos = false,
   }) async => [
     ...posts,
     post('c4', 'Wall squats', ContentType.video, true),

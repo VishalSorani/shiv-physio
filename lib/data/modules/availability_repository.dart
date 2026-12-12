@@ -13,8 +13,8 @@ class AvailabilityRepository extends BaseRepository {
   AvailabilityRepository({
     required SupabaseClient supabase,
     required StorageService storageService,
-  })  : _supabase = supabase,
-        _storageService = storageService;
+  }) : _supabase = supabase,
+       _storageService = storageService;
 
   /// Get current doctor ID from storage
   String? _getDoctorId() {
@@ -103,7 +103,9 @@ class AvailabilityRepository extends BaseRepository {
         throw Exception('No doctor ID found in storage');
       }
 
-      logD('Saving ${windows.length} availability windows for doctor: $doctorId');
+      logD(
+        'Saving ${windows.length} availability windows for doctor: $doctorId',
+      );
 
       // Delete all existing windows for this doctor
       await _supabase
@@ -144,7 +146,9 @@ class AvailabilityRepository extends BaseRepository {
         throw Exception('No doctor ID found in storage');
       }
 
-      logD('Saving ${timeOffList.length} time off periods for doctor: $doctorId');
+      logD(
+        'Saving ${timeOffList.length} time off periods for doctor: $doctorId',
+      );
 
       // Delete all existing time off for this doctor
       await _supabase
@@ -248,4 +252,3 @@ class AvailabilityRepository extends BaseRepository {
     }
   }
 }
-

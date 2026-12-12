@@ -553,7 +553,8 @@ class _PostCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               AppContentCover(item: item, background: background),
-              if (AppContentCover.imageUrlOf(item) != null)
+              if (AppContentCover.imageUrlOf(item) != null ||
+                  item.type == ContentType.video)
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

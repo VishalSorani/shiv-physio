@@ -9,4 +9,3 @@ class DoctorChatController extends BaseController {
     handleNetworkChangeDefault(isConnected);
   }
 }
-

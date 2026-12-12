@@ -47,6 +47,12 @@ class DoctorMoreScreen extends BaseScreenView<DoctorMoreController> {
                   onTap: c.onAvailabilityTap,
                 ),
                 AppMenuRow(
+                  icon: AppIcons.check,
+                  title: 'Attendance'.tr,
+                  subtitle: 'Mark who came, by calendar'.tr,
+                  onTap: c.onAttendanceTap,
+                ),
+                AppMenuRow(
                   icon: AppIcons.chat,
                   title: 'Messages'.tr,
                   subtitle: 'Chats with patients'.tr,

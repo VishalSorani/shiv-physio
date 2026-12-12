@@ -31,6 +31,11 @@ class DoctorAppointmentsScreen
                 showBack: false,
                 actions: [
                   AppIconButton(
+                    AppIcons.check,
+                    tooltip: 'Attendance'.tr,
+                    onTap: c.dashboard.openAttendance,
+                  ),
+                  AppIconButton(
                     AppIcons.block,
                     tooltip: 'Block time'.tr,
                     onTap: () => c.dashboard.blockTime(day: c.selectedDate),

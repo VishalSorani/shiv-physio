@@ -1,8 +1,14 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shiv_physio_app/data/models/enums.dart';
+import 'package:shiv_physio_app/data/models/appointment.dart';
 import 'package:shiv_physio_app/screens/doctor_dashboard/appointments/block_time_screen.dart';
+import 'package:shiv_physio_app/screens/doctor_dashboard/attendance/attendance_binding.dart';
+import 'package:shiv_physio_app/screens/doctor_dashboard/attendance/attendance_controller.dart';
+import 'package:shiv_physio_app/screens/doctor_dashboard/attendance/attendance_screen.dart';
+import 'package:shiv_physio_app/utils/case_report_pdf.dart';
 import 'package:shiv_physio_app/screens/doctor_dashboard/appointments/book_visit_screen.dart';
 import 'package:shiv_physio_app/screens/doctor_dashboard/availability/availability_controller.dart';
 import 'package:shiv_physio_app/screens/doctor_dashboard/availability/availability_screen.dart';
@@ -86,6 +92,16 @@ void main() {
     () => const AvailabilityScreen(),
   );
   screenTest('DBlockTime', BlockTimeBinding.new, () => const BlockTimeScreen());
+  screenTest(
+    'DAttendance',
+    AttendanceBinding.new,
+    () => const AttendanceScreen(),
+  );
+  screenTest(
+    'DAttendancePatient',
+    () => AttendanceBinding(patient: patient),
+    () => const AttendanceScreen(),
+  );
   screenTest(
     'DBookVisit',
     () => BookVisitBinding(patient: patient),
@@ -298,6 +314,62 @@ void main() {
     await tap(tester, find.bySemanticsLabel('Remove Quadriceps sets'));
     await tap(tester, find.text('Assign to Test'));
     expect(calls.single, 'exercises 3 removed [e0]');
+  });
+
+  testWidgets('marking a patient who came on an earlier day', (tester) async {
+    await open(
+      tester,
+      () => const AttendanceScreen(),
+      AttendanceBinding(patient: patient),
+    );
+    Get.find<AttendanceController>().selectDay(at(-2, 0));
+    await settle(tester);
+    await tap(tester, find.text('Mark attendance'));
+    await tester.enterText(find.byType(TextField).last, 'Ultrasound');
+    await tap(tester, find.text('Save attendance'));
+    expect(calls.single, 'attendance p1 came 10:00 Ultrasound');
+  });
+
+  testWidgets('a future day cannot be marked', (tester) async {
+    await open(tester, () => const AttendanceScreen(), AttendanceBinding());
+    Get.find<AttendanceController>().selectDay(at(2, 0));
+    await settle(tester);
+    expect(find.text('Mark attendance'), findsNothing);
+  });
+
+  testWidgets('the case report PDF is made from the record', (tester) async {
+    Appointment session(int day, String note, AppointmentStatus status) =>
+        visit('s$day', patient, at(day, 10), status).appointment.copyWith(
+          doctorNote: note,
+        );
+    final bytes = await tester.runAsync(
+      () => CaseReportPdf.build(
+        CaseReportData(
+          patient: patient,
+          visits: [
+            session(-9, 'Pain 6/10. Ultrasound', AppointmentStatus.completed),
+            session(-5, '', AppointmentStatus.noShow),
+            session(-2, 'Pain 3/10. Wall squats', AppointmentStatus.completed),
+          ],
+          plans: plans,
+          exercises: const [],
+          exerciseLogs: const [],
+          doctorName: 'Dr. Test Doctor',
+          doctorQualifications: 'BPT',
+          doctorRole: 'Physiotherapist',
+          clinicName: 'Test Clinic',
+          clinicAddress: '1 Main Road',
+          clinicPhone: '',
+          includePrivateNotes: true,
+        ),
+      ),
+    );
+    expect(bytes, isNotNull);
+    expect(String.fromCharCodes(bytes!.take(5)), '%PDF-');
+    expect(bytes.length, greaterThan(5000));
+    // Set CASE_PDF to a path to look at the report
+    final out = Platform.environment['CASE_PDF'];
+    if (out != null) File(out).writeAsBytesSync(bytes);
   });
 
   testWidgets('closing a day and saving the hours', (tester) async {

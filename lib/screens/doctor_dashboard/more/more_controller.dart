@@ -59,6 +59,9 @@ class DoctorMoreController extends BaseController {
   void onMessagesTap() =>
       navigationService.navigateToRoute(DoctorChatListScreen.chatListScreen);
 
+  void onAttendanceTap() =>
+      Get.find<DoctorDashboardController>().openAttendance();
+
   void onNotificationsTap() =>
       Get.find<DoctorHomeController>().onNotificationTap();
 

@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '/core/constants/app_colors.dart';
 import 'app_card.dart';
@@ -11,12 +12,29 @@ class AppMonthCalendar extends StatelessWidget {
   final int Function(DateTime day) countOn;
   final ValueChanged<DateTime> onDayTap;
 
+  /// Day drawn with an outline.
+  final DateTime? selected;
+
+  /// Replaces the count under the day number, e.g. coloured dots.
+  final Widget? Function(DateTime day)? markerOn;
+
   const AppMonthCalendar({
     super.key,
     required this.month,
     required this.countOn,
     required this.onDayTap,
+    this.selected,
+    this.markerOn,
   });
+
+  /// Short weekday names in the app's language, Monday first.
+  static List<String> get weekdayLetters {
+    final monday = DateTime(2024, 1, 1);
+    return [
+      for (var i = 0; i < 7; i++)
+        DateFormat('EEEEE').format(monday.add(Duration(days: i))),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +47,7 @@ class AppMonthCalendar extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (final name in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+              for (final name in weekdayLetters)
                 Expanded(
                   child: Text(
                     name,
@@ -59,6 +77,8 @@ class AppMonthCalendar extends StatelessWidget {
                             ),
                             countOn: countOn,
                             onTap: onDayTap,
+                            selected: selected,
+                            markerOn: markerOn,
                           ),
                   ),
               ],
@@ -73,17 +93,23 @@ class _DayCell extends StatelessWidget {
   final DateTime day;
   final int Function(DateTime day) countOn;
   final ValueChanged<DateTime> onTap;
+  final DateTime? selected;
+  final Widget? Function(DateTime day)? markerOn;
 
   const _DayCell({
     required this.day,
     required this.countOn,
     required this.onTap,
+    this.selected,
+    this.markerOn,
   });
 
   @override
   Widget build(BuildContext context) {
     final count = countOn(day);
     final isToday = DateUtils.isSameDay(day, DateTime.now());
+    final isSelected = DateUtils.isSameDay(day, selected);
+    final marker = markerOn?.call(day);
     return AppTappable(
       onTap: () => onTap(day),
       semanticLabel: '@date, @count visits'.trParams({
@@ -102,6 +128,9 @@ class _DayCell extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isToday ? AppColors.primary : null,
                 shape: BoxShape.circle,
+                border: isSelected && !isToday
+                    ? Border.all(color: AppColors.primary, width: 2)
+                    : null,
               ),
               child: FittedBox(
                 child: Text(
@@ -115,27 +144,30 @@ class _DayCell extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Container(
-              height: 16,
-              constraints: const BoxConstraints(minWidth: 20),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: count == 0 ? null : AppColors.avatar,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: count == 0
-                  ? null
-                  : FittedBox(
-                      child: Text(
-                        '$count',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+            if (markerOn != null)
+              SizedBox(height: 16, child: Center(child: marker))
+            else
+              Container(
+                height: 16,
+                constraints: const BoxConstraints(minWidth: 20),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: count == 0 ? null : AppColors.avatar,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: count == 0
+                    ? null
+                    : FittedBox(
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
-                    ),
-            ),
+              ),
           ],
         ),
       ),

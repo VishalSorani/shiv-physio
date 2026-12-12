@@ -500,7 +500,7 @@ class _QuickActions extends StatelessWidget {
       (AppIcons.walk, 'Walk-in'.tr, dashboard.bookVisit),
       (AppIcons.receipt, 'New bill'.tr, dashboard.createBill),
       (AppIcons.upload, 'Post'.tr, dashboard.newPost),
-      (AppIcons.block, 'Block time'.tr, dashboard.blockTime),
+      (AppIcons.check, 'Attendance'.tr, dashboard.openAttendance),
     ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

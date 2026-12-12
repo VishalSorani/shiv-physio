@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '/data/base_class/base_controller.dart';
 import '/data/models/content_item.dart';
@@ -52,7 +53,8 @@ class AssignExercisesController extends BaseController {
   ContentItem? demoOf(ExerciseDraft draft) =>
       _demos.where((item) => item.id == draft.contentId).firstOrNull;
 
-  bool get canSave => _drafts.isNotEmpty || _removedIds.isNotEmpty;
+  bool get canSave =>
+      !anyUploading && (_drafts.isNotEmpty || _removedIds.isNotEmpty);
 
   @override
   void onInit() {
@@ -89,7 +91,9 @@ class AssignExercisesController extends BaseController {
 
   Future<void> _loadDemos() async {
     try {
-      _demos = await _contentRepository.getContentItems();
+      _demos = await _contentRepository.getContentItems(
+        includeExerciseDemos: true,
+      );
       update([contentId]);
     } catch (_) {
       // Logged by the repository; exercises work without a demo
@@ -234,23 +238,104 @@ class AssignExercisesController extends BaseController {
     _changed();
   }
 
-  /// Choose which clinic post shows how the exercise is done.
+  /// Exercises whose video or photo is being uploaded.
+  final Set<ExerciseDraft> _uploading = {};
+  bool isUploading(ExerciseDraft draft) => _uploading.contains(draft);
+  bool get anyUploading => _uploading.isNotEmpty;
+
+  /// Record or choose a video or photo that shows how the exercise is done,
+  /// or link one of the clinic's posts.
   Future<void> onDemoTap(ExerciseDraft draft) async {
-    if (_demos.isEmpty) {
-      AppSnackBar.info(
-        title: 'No posts yet'.tr,
-        message: 'Add a video or photo in Content, then link it here.'.tr,
-      );
-      return;
-    }
+    if (isUploading(draft)) return;
+    final actions = <(String, Future<void> Function())>[
+      ('Record a video'.tr, () => _uploadDemo(draft, ImageSource.camera, true)),
+      (
+        'Choose a video from the phone'.tr,
+        () => _uploadDemo(draft, ImageSource.gallery, true),
+      ),
+      (
+        'Choose a photo from the phone'.tr,
+        () => _uploadDemo(draft, ImageSource.gallery, false),
+      ),
+      if (_demos.isNotEmpty)
+        ('Pick a clinic video or photo'.tr, () => _linkPost(draft)),
+      if (draft.contentId != null)
+        (
+          'Remove the video or photo'.tr,
+          () async {
+            draft.contentId = null;
+            _changed();
+          },
+        ),
+    ];
+    final index = await showAppOptions(
+      Get.context!,
+      title: 'Video or photo for this exercise'.tr,
+      options: [for (final (label, _) in actions) label],
+    );
+    if (index == null) return;
+    await actions[index].$2();
+  }
+
+  Future<void> _linkPost(ExerciseDraft draft) async {
     final index = await showAppOptions(
       Get.context!,
       title: 'Show this video or photo'.tr,
-      options: ['None'.tr, for (final item in _demos) item.title],
-      selectedIndex: _demos.indexWhere((d) => d.id == draft.contentId) + 1,
+      options: [for (final item in _demos) item.title.tr],
+      selectedIndex: _demos.indexWhere((d) => d.id == draft.contentId),
     );
     if (index == null) return;
-    draft.contentId = index == 0 ? null : _demos[index - 1].id;
+    draft.contentId = _demos[index].id;
+    _changed();
+  }
+
+  Future<void> _uploadDemo(
+    ExerciseDraft draft,
+    ImageSource source,
+    bool isVideo,
+  ) async {
+    final XFile? file;
+    try {
+      final picker = ImagePicker();
+      file = isVideo
+          ? await picker.pickVideo(
+              source: source,
+              maxDuration: const Duration(minutes: 3),
+            )
+          : await picker.pickImage(source: source, imageQuality: 85);
+    } catch (_) {
+      AppSnackBar.error(
+        title: 'Could not open the camera or gallery'.tr,
+        message: 'Allow access in the phone settings and try again.'.tr,
+      );
+      return;
+    }
+    if (file == null) return;
+    _uploading.add(draft);
+    _changed();
+    try {
+      final demo = await _contentRepository.uploadExerciseDemo(
+        filePath: file.path,
+        fileName: file.name,
+        type: isVideo ? ContentType.video : ContentType.image,
+        title: draft.name.isEmpty ? 'Exercise' : draft.name,
+      );
+      _demos.insert(0, demo);
+      draft.contentId = demo.id;
+      trackAnalyticsEvent('exercise_demo_uploaded');
+      AppSnackBar.success(
+        title: isVideo ? 'Video added'.tr : 'Photo added'.tr,
+        message: '@name will see it with this exercise.'.trParams({
+          'name': firstName,
+        }),
+      );
+    } catch (_) {
+      AppSnackBar.error(
+        title: 'Could not upload'.tr,
+        message: 'Check your internet connection and try again.'.tr,
+      );
+    }
+    _uploading.remove(draft);
     _changed();
   }
 

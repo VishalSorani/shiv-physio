@@ -203,12 +203,34 @@ class _ExerciseCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ),
-          AppTextLink(
-            demo == null
-                ? 'Link a video or photo'.tr
-                : 'Shows: @title'.trParams({'title': demo.title}),
-            onTap: () => c.onDemoTap(draft),
-          ),
+          if (c.isUploading(draft))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Uploading…'.tr,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            AppTextLink(
+              demo == null
+                  ? 'Add a video or photo'.tr
+                  : 'Shows: @title'.trParams({'title': demo.title.tr}),
+              onTap: () => c.onDemoTap(draft),
+            ),
         ],
       ),
     );

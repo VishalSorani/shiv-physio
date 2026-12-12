@@ -183,7 +183,7 @@ class AuthRepository extends BaseRepository {
       // Note: We don't include 'created_at' so it will:
       // - Use the database default (now()) for new inserts
       // - Preserve the existing value for updates
-      final now = DateTime.now().toIso8601String();
+      final now = DateTime.now().toUtc().toIso8601String();
 
       final userData = <String, dynamic>{
         'id': firebaseUid,

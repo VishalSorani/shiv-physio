@@ -26,6 +26,7 @@ class ContentRepository extends BaseRepository {
   /// Includes drafts; patients only get published posts.
   Future<List<ContentItem>> getContentItems({
     ContentCategory? categoryFilter,
+    bool includeExerciseDemos = false,
   }) async {
     try {
       final doctorId = _getDoctorId();
@@ -39,15 +40,18 @@ class ContentRepository extends BaseRepository {
       dynamic query = _supabase
           .from('content')
           .select('*')
-          .eq('uploaded_by', doctorId)
-          .order('created_at', ascending: false);
+          .eq('uploaded_by', doctorId);
 
       // Apply category filter if provided
       if (categoryFilter != null && categoryFilter != ContentCategory.all) {
         query = query.eq('category', categoryFilter.toDb());
       }
+      // Videos made for one exercise are not posts
+      if (!includeExerciseDemos) {
+        query = query.or('category.is.null,category.neq.$exerciseDemoCategory');
+      }
 
-      final response = await query;
+      final response = await query.order('created_at', ascending: false);
 
       if (response.isEmpty) {
         logD('No content items found');
@@ -166,6 +170,49 @@ class ContentRepository extends BaseRepository {
     } catch (e) {
       logE('Error uploading file to storage', error: e);
       rethrow;
+    }
+  }
+
+  /// Category of a video or photo the doctor made for an exercise. It is
+  /// never published, so only patients who get that exercise see it.
+  static const String exerciseDemoCategory = 'exercise_demo';
+
+  /// Upload a video or photo that shows how [title] is done.
+  Future<ContentItem> uploadExerciseDemo({
+    required String filePath,
+    required String fileName,
+    required ContentType type,
+    required String title,
+  }) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) throw Exception('No doctor ID found in storage');
+      final url = await uploadFileToStorage(
+        filePath: filePath,
+        fileName: fileName,
+        contentType: type,
+      );
+      final response = await _supabase
+          .from('content')
+          .insert({
+            'uploaded_by': doctorId,
+            'title': title,
+            'category': exerciseDemoCategory,
+            'type': type.toDb(),
+            'is_published': false,
+            if (type == ContentType.video)
+              'video_url': url
+            else
+              'storage_path': url,
+            if (type == ContentType.image) 'thumbnail_url': url,
+          })
+          .select()
+          .single();
+      logI('Exercise demo uploaded');
+      return ContentItem.fromJson(response);
+    } catch (e) {
+      logE('Error uploading exercise demo', error: e);
+      handleRepositoryError(e);
     }
   }
 

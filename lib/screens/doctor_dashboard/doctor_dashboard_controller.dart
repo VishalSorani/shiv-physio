@@ -11,6 +11,8 @@ import '/screens/doctor_dashboard/appointments/book_visit_screen.dart';
 import '/screens/doctor_dashboard/appointments/visit_sheet.dart';
 import '/screens/doctor_dashboard/availability/availability_screen.dart';
 import '/screens/doctor_dashboard/bill_report/bill_report_binding.dart';
+import '/screens/doctor_dashboard/attendance/attendance_binding.dart';
+import '/screens/doctor_dashboard/attendance/attendance_screen.dart';
 import '/screens/doctor_dashboard/bill_report/bill_report_screen.dart';
 import '/screens/doctor_dashboard/content/content_controller.dart';
 import '/screens/doctor_dashboard/content/upload_content_binding.dart';
@@ -229,6 +231,15 @@ class DoctorDashboardController extends BaseController {
       binding: BookVisitBinding(patient: patient, slotStart: slotStart),
     );
     if (booked == true) refreshVisits();
+  }
+
+  /// Who came on which day; [patient] shows only that patient.
+  Future<void> openAttendance({User? patient}) async {
+    await Get.to(
+      () => const AttendanceScreen(),
+      binding: AttendanceBinding(patient: patient),
+    );
+    refreshVisits();
   }
 
   /// Keep patients from booking part of a day.

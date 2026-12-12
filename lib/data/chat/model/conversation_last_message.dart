@@ -20,8 +20,6 @@ class LastMessage {
     required this.timestamp,
   });
 
-
-
   factory LastMessage.fromJson(Map<String, dynamic> json) {
     return LastMessage(
       messageId: json['messageId'] as String?,
@@ -31,7 +29,6 @@ class LastMessage {
       timestamp: TimestampParser.parseTimestampWithDefault(json['timestamp']),
     );
   }
-
 
   Map<String, dynamic> toJson() {
     return {
@@ -94,7 +91,11 @@ class LastMessage {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
-    final messageDate = DateTime(timestamp.year, timestamp.month, timestamp.day);
+    final messageDate = DateTime(
+      timestamp.year,
+      timestamp.month,
+      timestamp.day,
+    );
 
     if (messageDate == today) {
       return timeOnly;
@@ -103,11 +104,13 @@ class LastMessage {
     } else if (now.difference(timestamp).inDays < 7) {
       return '${DateFormat('EEEE').format(timestamp)}, $timeOnly'; // Day of week + time
     } else if (timestamp.year == now.year) {
-      return DateFormat('MMM d, $kAppTimeFormatConversation')
-          .format(timestamp); // Month, day + time
+      return DateFormat(
+        'MMM d, $kAppTimeFormatConversation',
+      ).format(timestamp); // Month, day + time
     } else {
-      return DateFormat('MMM d, yyyy, $kAppTimeFormatConversation')
-          .format(timestamp); // Full date and time
+      return DateFormat(
+        'MMM d, yyyy, $kAppTimeFormatConversation',
+      ).format(timestamp); // Full date and time
     }
   }
 }

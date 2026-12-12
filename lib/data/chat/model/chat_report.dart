@@ -1,12 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shiv_physio_app/data/chat/enum/chat_enums.dart';
 
-
 class ChatReport {
   final String id;
   final String conversationId;
   final String reportedBy;
-  final String? messageId; // Optional - might be reporting the conversation not a specific message
+  final String?
+  messageId; // Optional - might be reporting the conversation not a specific message
   final ReportType type;
   final String reason;
   final DateTime createdAt;

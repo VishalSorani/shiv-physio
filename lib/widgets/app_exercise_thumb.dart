@@ -34,7 +34,9 @@ class AppContentCover extends StatelessWidget {
     final url = item.type == ContentType.image
         ? item.fileUrl
         : item.thumbnailUrl;
-    return url == null || url.isEmpty ? null : url;
+    // Older video posts have the video itself saved as their thumbnail
+    final isVideoFile = item.type == ContentType.video && url == item.fileUrl;
+    return url == null || url.isEmpty || isVideoFile ? null : url;
   }
 
   @override

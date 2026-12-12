@@ -1,3 +1,6 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -108,6 +111,40 @@ class _FeedHeader extends StatelessWidget {
   }
 }
 
+/// The whole picture, never cut: a poster keeps all its text. The space
+/// around it is filled with a blurred copy.
+class _PostImage extends StatelessWidget {
+  final ContentItem item;
+
+  const _PostImage({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = AppContentCover.imageUrlOf(item);
+    if (url == null) return AppContentCover(item: item);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            errorWidget: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+        const ColoredBox(color: Color(0x59000000)),
+        CachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.contain,
+          placeholder: (_, _) => const SizedBox.shrink(),
+          errorWidget: (_, _, _) => AppContentCover(item: item),
+        ),
+      ],
+    );
+  }
+}
+
 class _Post extends StatelessWidget {
   final ContentController controller;
   final ContentItem item;
@@ -136,7 +173,7 @@ class _Post extends StatelessWidget {
                   muted: controller.muted,
                   cover: true,
                 )
-              : AppContentCover(item: item),
+              : _PostImage(item: item),
         ),
         Positioned(
           left: 0,

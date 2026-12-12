@@ -1,7 +1,6 @@
 import 'package:shiv_physio_app/data/chat/model/base_conversation_participant.dart';
 import 'package:shiv_physio_app/data/chat/model/conversation_last_message.dart';
 
-
 /// Enhanced base model for conversations that includes rich participant data
 class BaseConversationModel {
   final String id;
@@ -79,7 +78,9 @@ class BaseConversationModel {
     return participantData.firstWhere(
       (participant) => participant.userId == userId,
       // ignore: cast_from_null_always_fails
-      orElse: () => null as BaseConversationParticipant, // This will cause a runtime error if no match is found
+      orElse: () =>
+          null
+              as BaseConversationParticipant, // This will cause a runtime error if no match is found
     );
   }
 
@@ -101,7 +102,9 @@ class BaseConversationModel {
 
   // Get other participants (excluding specified user)
   List<BaseConversationParticipant> getOtherParticipants(String userId) {
-    return participantData.where((participant) => participant.userId != userId).toList();
+    return participantData
+        .where((participant) => participant.userId != userId)
+        .toList();
   }
 
   // Check if a user has blocked another user
@@ -142,7 +145,8 @@ class BaseConversationModel {
   // Check if anyone is typing except the given user
   bool isAnyoneTyping(String exceptUserId) {
     return participantData.any(
-      (participant) => participant.userId != exceptUserId && participant.typingStatus
+      (participant) =>
+          participant.userId != exceptUserId && participant.typingStatus,
     );
   }
 
@@ -170,10 +174,10 @@ class BaseConversationModel {
   // Get the other participant in a 1:1 chat
   BaseConversationParticipant? getOtherParticipant(String currentUserId) {
     if (isGroupChat) return null;
-    
+
     try {
       return participantData.firstWhere(
-        (participant) => participant.userId != currentUserId
+        (participant) => participant.userId != currentUserId,
       );
     } catch (_) {
       return null;
@@ -237,14 +241,18 @@ class BaseConversationModel {
   }
 
   // Update a participant's data
-  BaseConversationModel updateParticipant(BaseConversationParticipant updatedParticipant) {
-    final newParticipantData = List<BaseConversationParticipant>.from(participantData);
-    
+  BaseConversationModel updateParticipant(
+    BaseConversationParticipant updatedParticipant,
+  ) {
+    final newParticipantData = List<BaseConversationParticipant>.from(
+      participantData,
+    );
+
     // Find the index of the participant to update
     final index = newParticipantData.indexWhere(
-      (participant) => participant.userId == updatedParticipant.userId
+      (participant) => participant.userId == updatedParticipant.userId,
     );
-    
+
     if (index != -1) {
       // Replace the participant at that index
       newParticipantData[index] = updatedParticipant;
@@ -252,7 +260,7 @@ class BaseConversationModel {
       // Add as a new participant if not found
       newParticipantData.add(updatedParticipant);
     }
-    
+
     return copyWith(participantData: newParticipantData);
   }
 }

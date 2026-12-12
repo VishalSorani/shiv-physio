@@ -15,4 +15,3 @@ class UserChatListBinding extends Bindings {
     );
   }
 }
-

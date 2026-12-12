@@ -15,9 +15,9 @@ class ProfileRepository extends BaseRepository {
     required SupabaseClient supabase,
     required StorageService storageService,
     FirebaseStorage? firebaseStorage,
-  })  : _supabase = supabase,
-        _storageService = storageService,
-        _firebaseStorage = firebaseStorage ?? FirebaseStorage.instance;
+  }) : _supabase = supabase,
+       _storageService = storageService,
+       _firebaseStorage = firebaseStorage ?? FirebaseStorage.instance;
 
   /// Get current doctor ID from storage
   String? _getDoctorId() {
@@ -36,7 +36,8 @@ class ProfileRepository extends BaseRepository {
       logD('Uploading profile photo for doctor: $doctorId');
 
       // Create a reference to the file location
-      final fileName = 'profile_photos/$doctorId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName =
+          'profile_photos/$doctorId/${DateTime.now().millisecondsSinceEpoch}.jpg';
       final ref = _firebaseStorage.ref().child(fileName);
 
       // Upload the file

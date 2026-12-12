@@ -11,4 +11,3 @@ class ForceUpdateBinding extends Bindings {
     );
   }
 }
-

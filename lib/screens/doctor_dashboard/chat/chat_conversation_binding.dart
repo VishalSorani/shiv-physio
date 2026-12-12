@@ -15,4 +15,3 @@ class DoctorChatConversationBinding extends Bindings {
     );
   }
 }
-

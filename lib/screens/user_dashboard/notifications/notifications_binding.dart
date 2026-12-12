@@ -6,10 +6,7 @@ class NotificationsBinding extends Bindings {
   @override
   void dependencies() {
     Get.put<NotificationsController>(
-      NotificationsController(
-        Get.find<NotificationRepository>(),
-      ),
+      NotificationsController(Get.find<NotificationRepository>()),
     );
   }
 }
-

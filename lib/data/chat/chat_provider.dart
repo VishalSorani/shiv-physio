@@ -358,7 +358,4 @@ abstract class ChatConversationClient {
   });
 }
 
-
-
 // List of all methods in the ChatConversationClient interface
-
