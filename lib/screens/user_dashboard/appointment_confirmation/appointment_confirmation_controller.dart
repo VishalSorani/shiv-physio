@@ -1,115 +1,60 @@
-import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
-import '../../../data/base_class/base_controller.dart';
-import '../../../data/models/appointment.dart';
-import '../../../data/models/user.dart';
-import '../../../data/modules/appointments_repository.dart';
-import '../../../data/service/storage_service.dart';
+import 'package:get/get.dart';
+import '/data/base_class/base_controller.dart';
+import '/data/models/appointment.dart';
+import '/data/models/user.dart';
+import '/data/modules/appointments_repository.dart';
+import '/screens/user_dashboard/user_dashboard_screen.dart';
+import '/utils/contact_actions.dart';
+import '/utils/formatters.dart';
 
+/// Shown right after a booking request was sent.
 class AppointmentConfirmationController extends BaseController {
   static const String contentId = 'confirmation_content';
-  static const String doctorInfoId = 'doctor_info';
 
-  final StorageService _storageService;
   final AppointmentsRepository _appointmentsRepository;
   final Appointment appointment;
 
   AppointmentConfirmationController(
-    this._storageService,
     this._appointmentsRepository,
     this.appointment,
   );
 
-  User? _doctorInfo;
-  User? get doctorInfo => _doctorInfo;
-
-  String? get userName => _storageService.getUser()?.fullName;
-
-  String get doctorName => _doctorInfo?.fullName ?? 'Dr. Pradip Chauhan';
-  String get doctorSpecialization =>
-      _doctorInfo?.specializations ?? _doctorInfo?.title ?? 'Physiotherapist';
-  String? get doctorAvatarUrl => _doctorInfo?.avatarUrl;
-
-  String get appointmentDate {
-    // Ensure we're working with UTC DateTime, then convert to local
-    final utcStart = appointment.startAt.isUtc
-        ? appointment.startAt
-        : appointment.startAt.toUtc();
-    final localStart = utcStart.toLocal();
-    return DateFormat('MMM dd, yyyy').format(localStart);
-  }
-
-  String get appointmentTime {
-    // Ensure we're working with UTC DateTime, then convert to local
-    final utcStart = appointment.startAt.isUtc
-        ? appointment.startAt
-        : appointment.startAt.toUtc();
-    final utcEnd = appointment.endAt.isUtc
-        ? appointment.endAt
-        : appointment.endAt.toUtc();
-
-    final localStart = utcStart.toLocal();
-    final localEnd = utcEnd.toLocal();
-
-    final startTime = DateFormat('hh:mm a').format(localStart);
-    final endTime = DateFormat('hh:mm a').format(localEnd);
-    return '$startTime - $endTime';
-  }
-
-  String get reason => appointment.reason ?? 'Not specified';
-  String get reasonDetail {
-    // Extract first part as main reason, rest as detail
-    final parts = reason.split(',');
-    if (parts.length > 1) {
-      return parts.sublist(1).join(',').trim();
-    }
-    return '';
-  }
-
-  String get mainReason {
-    final parts = reason.split(',');
-    return parts.first.trim();
-  }
-
-  String get clinicName => _doctorInfo?.clinicName ?? 'Physio Center';
-  String get clinicAddress =>
-      _doctorInfo?.clinicAddress ?? '123 Wellness Blvd, Physio Center';
+  User? _doctor;
+  String get doctorName => formatDoctorName(_doctor?.fullName);
 
   @override
   void onInit() {
     super.onInit();
-    _loadDoctorInfo();
+    trackScreenView('appointment_confirmation_screen');
+    _loadDoctor();
   }
 
-  Future<void> _loadDoctorInfo() async {
+  Future<void> _loadDoctor() async {
     try {
-      final doctorInfoMap = await _appointmentsRepository.getDoctorInfo();
-      if (doctorInfoMap != null) {
-        _doctorInfo = User.fromJson(doctorInfoMap);
-        update([doctorInfoId]);
-      }
-    } catch (e) {
-      // Error handled by repository
+      final info = await _appointmentsRepository.getDoctorInfo();
+      _doctor = info == null ? null : User.fromJson(info);
+      update([contentId]);
+    } catch (_) {
+      // Logged by the repository; the page shows a generic name
     }
   }
 
-  void onBack() {
-    navigationService.offAllToRoute('/user-dashboard');
-  }
+  Future<void> onAddToCalendar() => addToCalendar(
+    title: '@title with @doctorName'.trParams({
+      'title': appointment.title.tr,
+      'doctorName': doctorName,
+    }),
+    start: appointment.startAt,
+    end: appointment.endAt,
+    location: _doctor?.clinicAddress,
+  );
 
-  void onAddToCalendar() {
-    HapticFeedback.lightImpact();
-    // TODO: Implement add to calendar functionality
-  }
-
-  void onViewAppointments() {
-    HapticFeedback.lightImpact();
-    // Navigate to appointments screen
-    navigationService.offAllToRoute('/user-dashboard');
-  }
+  void onBackToHome() => navigationService.offAllToRoute(
+    UserDashboardScreen.userDashboardScreen,
+    requireNetwork: false,
+  );
 
   @override
-  void handleNetworkChange(bool isConnected) {
-    handleNetworkChangeDefault(isConnected);
-  }
+  void handleNetworkChange(bool isConnected) =>
+      handleNetworkChangeDefault(isConnected);
 }

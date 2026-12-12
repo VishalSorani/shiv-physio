@@ -34,6 +34,10 @@ abstract class BaseController extends GetxController
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
+  /// Whether the dark overlay covers the page. Kept apart from [isLoading],
+  /// which a controller may override for its own loading state.
+  bool get showsLoadingOverlay => _isLoading && _showLoading;
+
   // Show loading state
   bool _showLoading = true;
   bool get showLoading => _showLoading;
@@ -107,8 +111,8 @@ abstract class BaseController extends GetxController
       if (!_wasDisconnected) {
         _wasDisconnected = true;
         AppSnackBar.warning(
-          title: 'No Internet Connection',
-          message: 'Please check your internet connection and try again.',
+          title: 'No Internet Connection'.tr,
+          message: 'Please check your internet connection and try again.'.tr,
         );
       }
       return;
@@ -118,14 +122,14 @@ abstract class BaseController extends GetxController
     if (_wasDisconnected) {
       _wasDisconnected = false;
       AppSnackBar.success(
-        title: 'Back online',
-        message: 'Refreshing latest data…',
+        title: 'Back online'.tr,
+        message: 'Refreshing latest data…'.tr,
       );
       try {
         await onReconnectRefresh();
       } catch (e) {
         // Surface error via snackbar to keep user informed
-        AppSnackBar.error(title: 'Refresh failed', message: e.toString());
+        AppSnackBar.error(title: 'Refresh failed'.tr, message: e.toString());
       }
     }
   }
@@ -215,7 +219,7 @@ abstract class BaseController extends GetxController
       if (handled) {
         _showServerMaintenanceDialog(onMaintenanceRetry);
       } else if (showSnackBar) {
-        AppSnackBar.error(title: 'Error', message: e.message);
+        AppSnackBar.error(title: 'Error'.tr, message: e.message);
       }
       throw e.message;
     } catch (e, stackTrace) {
@@ -251,7 +255,7 @@ abstract class BaseController extends GetxController
       if (handled) {
         _showServerMaintenanceDialog(onMaintenanceRetry);
       } else if (showSnackBar) {
-        AppSnackBar.error(title: 'Error', message: errorMessage);
+        AppSnackBar.error(title: 'Error'.tr, message: errorMessage);
       }
       throw errorMessage;
     } finally {
@@ -300,7 +304,7 @@ abstract class BaseController extends GetxController
       if (handled) {
         _showServerMaintenanceDialog(onMaintenanceRetry);
       } else if (showSnackBar) {
-        AppSnackBar.error(title: 'Error', message: e.message);
+        AppSnackBar.error(title: 'Error'.tr, message: e.message);
       }
       throw e.message;
     } catch (e, stackTrace) {
@@ -346,7 +350,7 @@ abstract class BaseController extends GetxController
       if (handled) {
         _showServerMaintenanceDialog(onMaintenanceRetry);
       } else if (showSnackBar) {
-        AppSnackBar.error(title: 'Error', message: errorMessage);
+        AppSnackBar.error(title: 'Error'.tr, message: errorMessage);
       }
       throw errorMessage;
     }

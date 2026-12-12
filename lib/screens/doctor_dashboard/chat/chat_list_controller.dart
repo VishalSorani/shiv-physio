@@ -2,17 +2,19 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../data/base_class/base_controller.dart';
 import '../../../data/chat/model/base_conversation_model.dart';
 import '../../../data/modules/chat_repository.dart';
 import '../../../data/service/storage_service.dart';
+import '../../../utils/chat_display.dart';
+import '../../../widgets/app_kit.dart';
 import '../../../widgets/app_snackbar.dart';
 import 'chat_conversation_screen.dart';
 
 class DoctorChatListController extends BaseController {
   static const String conversationListId = 'conversation_list';
-  static const String emptyStateId = 'empty_state';
   static const String unreadBadgeId = 'unread_badge';
 
   final ChatRepository _chatRepository;
@@ -27,7 +29,8 @@ class DoctorChatListController extends BaseController {
   int _totalUnreadCount = 0;
   int get totalUnreadCount => _totalUnreadCount;
 
-  bool get isEmpty => _conversations.isEmpty && !isLoading;
+  bool _isFirstLoad = true;
+  bool get isFirstLoad => _isFirstLoad;
 
   StreamSubscription<List<BaseConversationModel>>? _conversationsSubscription;
 
@@ -42,10 +45,15 @@ class DoctorChatListController extends BaseController {
   }
 
   Future<void> loadConversations() async {
-    await handleAsyncOperation(() async {
-      _conversations = await _chatRepository.getConversations();
-      update([conversationListId, emptyStateId]);
-    });
+    try {
+      await handleAsyncOperation(() async {
+        _conversations = await _chatRepository.getConversations();
+      }, showLoading: false);
+    } catch (_) {
+      // Already reported by handleAsyncOperation
+    }
+    _isFirstLoad = false;
+    if (!isClosed) update([conversationListId]);
   }
 
   void _listenToConversations() {
@@ -53,7 +61,7 @@ class DoctorChatListController extends BaseController {
     _conversationsSubscription = _chatRepository.listenToConversations().listen(
       (conversations) {
         _conversations = conversations;
-        update([conversationListId, emptyStateId]);
+        update([conversationListId]);
         _loadUnreadCount();
       },
       onError: (error) {
@@ -85,66 +93,35 @@ class DoctorChatListController extends BaseController {
   }
 
   /// Delete a conversation with all its messages and files
-  Future<void> deleteConversation(BaseConversationModel conversation) async {
-    final title = getConversationTitle(conversation);
-    await handleAsyncOperation(() async {
-      await _chatRepository.deleteConversation(conversation.id);
-    });
+  Future<void> onDeleteTap(BaseConversationModel conversation) async {
+    final title = conversation.titleFor(getCurrentUserId());
+    final confirmed = await showAppConfirm(
+      Get.context!,
+      title: 'Delete chat with @name?'.trParams({'name': title}),
+      message:
+          'All messages and photos are deleted for both of you. '
+                  'This cannot be undone.'
+              .tr,
+      confirmLabel: 'Delete'.tr,
+      destructive: true,
+    );
+    if (!confirmed) return;
+    await handleAsyncOperation(
+      () => _chatRepository.deleteConversation(conversation.id),
+    );
     _conversations.removeWhere((c) => c.id == conversation.id);
-    update([conversationListId, emptyStateId]);
+    update([conversationListId]);
     // ignore: discarded_futures
     _loadUnreadCount();
     trackAnalyticsEvent('chat_conversation_deleted');
     AppSnackBar.success(
-      title: 'Chat deleted',
-      message: 'Conversation with $title has been deleted',
+      title: 'Chat deleted'.tr,
+      message: 'The chat with @name is deleted.'.trParams({'name': title}),
     );
   }
 
   String? getCurrentUserId() {
     return _storageService.getUser()?.id;
-  }
-
-  String getConversationTitle(BaseConversationModel conversation) {
-    final currentUserId = getCurrentUserId();
-    if (currentUserId == null) return 'Unknown';
-
-    if (conversation.isGroupChat) {
-      return conversation.title ?? 'Group Chat';
-    }
-
-    // For 1:1 chat, get the other participant's name
-    final otherParticipant = conversation.participantData.firstWhere(
-      (p) => p.userId != currentUserId,
-      orElse: () => conversation.participantData.first,
-    );
-
-    return otherParticipant.name ?? 'Unknown';
-  }
-
-  String? getConversationAvatar(BaseConversationModel conversation) {
-    final currentUserId = getCurrentUserId();
-    if (currentUserId == null) return null;
-
-    if (conversation.isGroupChat) {
-      return conversation.groupImage;
-    }
-
-    // For 1:1 chat, get the other participant's avatar
-    final otherParticipant = conversation.participantData.firstWhere(
-      (p) => p.userId != currentUserId,
-      orElse: () => conversation.participantData.first,
-    );
-
-    return otherParticipant.profileImage;
-  }
-
-  int getUnreadCount(BaseConversationModel conversation) {
-    final currentUserId = getCurrentUserId();
-    if (currentUserId == null) return 0;
-
-    final participant = conversation.findParticipant(currentUserId);
-    return participant?.unreadCount ?? 0;
   }
 
   @override

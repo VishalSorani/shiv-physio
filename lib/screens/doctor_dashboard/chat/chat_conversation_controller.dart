@@ -4,12 +4,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../data/base_class/base_controller.dart';
 import '../../../data/chat/model/base_conversation_model.dart';
 import '../../../data/chat/model/chat_message.dart';
 import '../../../data/modules/chat_repository.dart';
 import '../../../data/service/storage_service.dart';
+import '../../../widgets/app_snackbar.dart';
 
 class DoctorChatConversationController extends BaseController {
   static const String messageListId = 'message_list';
@@ -26,6 +28,9 @@ class DoctorChatConversationController extends BaseController {
 
   List<ChatMessage> _messages = [];
   List<ChatMessage> get messages => _messages;
+
+  bool _isFirstLoad = true;
+  bool get isFirstLoad => _isFirstLoad;
 
   final TextEditingController _messageController = TextEditingController();
   TextEditingController get messageController => _messageController;
@@ -63,11 +68,16 @@ class DoctorChatConversationController extends BaseController {
   Future<void> loadMessages() async {
     if (_conversationId == null) return;
 
-    await handleAsyncOperation(() async {
-      _messages = await _chatRepository.getMessages(_conversationId!);
-      _messages.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      update([messageListId]);
-    });
+    try {
+      await handleAsyncOperation(() async {
+        _messages = await _chatRepository.getMessages(_conversationId!);
+        _messages.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      }, showLoading: false);
+    } catch (_) {
+      // Already reported by handleAsyncOperation
+    }
+    _isFirstLoad = false;
+    if (!isClosed) update([messageListId]);
   }
 
   void _listenToMessages() {
@@ -139,6 +149,10 @@ class DoctorChatConversationController extends BaseController {
         'Error sending message: $e',
         name: 'DoctorChatConversationController',
       );
+      AppSnackBar.error(
+        title: 'Message not sent'.tr,
+        message: 'Check your internet connection and try again.'.tr,
+      );
     }
   }
 
@@ -160,10 +174,32 @@ class DoctorChatConversationController extends BaseController {
     });
   }
 
+  Future<void> onPickPhoto() async {
+    final XFile? photo;
+    try {
+      photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+    } catch (_) {
+      AppSnackBar.error(
+        title: 'Could not open your photos'.tr,
+        message: 'Allow access to photos, then try again.'.tr,
+      );
+      return;
+    }
+    if (photo == null) return;
+    try {
+      await sendImage(File(photo.path));
+    } catch (_) {
+      // Already reported by handleAsyncOperation
+    }
+  }
+
   void onTextChanged(String text) {
     // Update send button based on text field state
     update([sendButtonId]);
-    
+
     if (text.isNotEmpty && !_isTyping) {
       _startTyping();
     } else if (text.isEmpty && _isTyping) {
@@ -212,20 +248,11 @@ class DoctorChatConversationController extends BaseController {
 
   String getSenderName(ChatMessage message) {
     if (isMyMessage(message)) {
-      return 'You';
+      return 'You'.tr;
     }
 
     final participant = _conversation?.findParticipant(message.senderId);
-    return participant?.name ?? 'Unknown';
-  }
-
-  String? getSenderAvatar(ChatMessage message) {
-    if (isMyMessage(message)) {
-      return _storageService.getUser()?.avatarUrl;
-    }
-
-    final participant = _conversation?.findParticipant(message.senderId);
-    return participant?.profileImage;
+    return participant?.name ?? 'Unknown'.tr;
   }
 
   @override

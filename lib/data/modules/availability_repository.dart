@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../base_class/base_repository.dart';
+import '../models/clinic_settings.dart';
 import '../models/doctor_availability_window.dart';
 import '../models/doctor_time_off.dart';
 import '../service/storage_service.dart';
@@ -71,7 +72,7 @@ class AvailabilityRepository extends BaseRepository {
           .from('doctor_time_off')
           .select()
           .eq('doctor_id', doctorId)
-          .gte('end_at', DateTime.now().toIso8601String())
+          .gte('end_at', DateTime.now().toUtc().toIso8601String())
           .order('start_at');
 
       if (response.isEmpty) {
@@ -156,8 +157,8 @@ class AvailabilityRepository extends BaseRepository {
         final timeOffToInsert = timeOffList.map((timeOff) {
           return {
             'doctor_id': doctorId,
-            'start_at': timeOff.startAt.toIso8601String(),
-            'end_at': timeOff.endAt.toIso8601String(),
+            'start_at': timeOff.startAt.toUtc().toIso8601String(),
+            'end_at': timeOff.endAt.toUtc().toIso8601String(),
             'reason': timeOff.reason,
           };
         }).toList();
@@ -172,7 +173,67 @@ class AvailabilityRepository extends BaseRepository {
     }
   }
 
-  /// Save both availability windows and time off in a transaction
+  /// Block a period so patients cannot book it.
+  Future<void> addTimeOff({
+    required DateTime startAt,
+    required DateTime endAt,
+    String? reason,
+  }) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) throw Exception('No doctor ID found in storage');
+      await _supabase.from('doctor_time_off').insert({
+        'doctor_id': doctorId,
+        'start_at': startAt.toUtc().toIso8601String(),
+        'end_at': endAt.toUtc().toIso8601String(),
+        'reason': reason,
+      });
+    } catch (e) {
+      logE('Error adding time off', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  Future<void> deleteTimeOff(String id) async {
+    try {
+      await _supabase.from('doctor_time_off').delete().eq('id', id);
+    } catch (e) {
+      logE('Error deleting time off', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Booking rules shared by the whole clinic.
+  Future<ClinicSettings> getClinicSettings() async {
+    try {
+      final row = await _supabase
+          .from('clinic_settings')
+          .select()
+          .eq('id', true)
+          .maybeSingle();
+      // The model fills in the defaults when the row is missing
+      return ClinicSettings.fromJson(row ?? const {});
+    } catch (e) {
+      logE('Error fetching clinic settings', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  Future<void> saveClinicSettings(ClinicSettings settings) async {
+    try {
+      await _supabase.from('clinic_settings').upsert({
+        'id': true,
+        'slot_minutes': settings.slotMinutes,
+        'min_booking_notice_minutes': settings.minBookingNoticeMinutes,
+        'max_booking_days_ahead': settings.maxBookingDaysAhead,
+      });
+    } catch (e) {
+      logE('Error saving clinic settings', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Save weekly hours and time off.
   Future<void> saveAvailability({
     required List<DoctorAvailabilityWindow> windows,
     required List<DoctorTimeOff> timeOffList,

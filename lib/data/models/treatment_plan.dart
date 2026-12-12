@@ -1,3 +1,5 @@
+import 'appointment.dart';
+import 'enums.dart';
 import 'model_parsers.dart';
 import 'treatment_plan_attachment.dart';
 
@@ -122,6 +124,30 @@ class TreatmentPlan {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  /// Day the plan was made, in local time.
+  DateTime get startDay {
+    final d = createdAt.toLocal();
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  /// Planned number of sessions, when both duration and frequency are set.
+  int? get plannedSessions => durationWeeks == null || frequencyPerWeek == null
+      ? null
+      : durationWeeks! * frequencyPerWeek!;
+
+  DateTime? get expectedEnd => durationWeeks == null
+      ? null
+      : startDay.add(Duration(days: durationWeeks! * 7));
+
+  /// Finished visits since the plan started.
+  int sessionsDone(Iterable<Appointment> visits) => visits
+      .where(
+        (v) =>
+            v.status == AppointmentStatus.completed &&
+            v.startAt.isAfter(startDay),
+      )
+      .length;
 
   bool get isActive => status == 'active';
   bool get isCompleted => status == 'completed';

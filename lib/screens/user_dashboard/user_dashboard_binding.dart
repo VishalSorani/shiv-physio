@@ -1,10 +1,11 @@
 import 'package:get/get.dart';
-import 'package:shiv_physio_app/screens/user_dashboard/profile/profile_binding.dart';
-import 'appointments/appointments_binding.dart';
-import 'gallery/gallery_binding.dart';
-import 'home/home_binding.dart';
-import 'settings/settings_binding.dart';
-import 'user_dashboard_controller.dart';
+
+import '/screens/user_dashboard/appointments/appointments_binding.dart';
+import '/screens/user_dashboard/content/content_binding.dart';
+import '/screens/user_dashboard/exercises/exercises_binding.dart';
+import '/screens/user_dashboard/home/home_binding.dart';
+import '/screens/user_dashboard/profile/profile_binding.dart';
+import '/screens/user_dashboard/user_dashboard_controller.dart';
 
 class UserDashboardBinding extends Bindings {
   @override
@@ -12,9 +13,9 @@ class UserDashboardBinding extends Bindings {
     // Bind all child screen bindings first
     HomeBinding().dependencies();
     AppointmentsBinding().dependencies();
-    GalleryBinding().dependencies(); // Chat/Messages tab
+    ContentBinding().dependencies();
+    ExercisesBinding().dependencies();
     ProfileBinding().dependencies();
-    UserSettingsBinding().dependencies();
 
     // Bind the main dashboard controller
     Get.lazyPut<UserDashboardController>(() => UserDashboardController());

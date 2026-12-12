@@ -14,7 +14,7 @@ class AppSnackBar {
     SnackPosition position = SnackPosition.BOTTOM,
     Duration duration = const Duration(seconds: 3),
     EdgeInsets margin = const EdgeInsets.all(16),
-    double borderRadius = 12,
+    double borderRadius = 16,
   }) {
     if (Get.isSnackbarOpen) {
       try {
@@ -39,10 +39,17 @@ class AppSnackBar {
       forwardAnimationCurve: Curves.easeOut,
       overlayBlur: 0,
       icon: icon != null ? Icon(icon, color: textColor) : null,
-      titleText: Text(title, style: TextStyle(fontSize: 16, color: textColor)),
+      titleText: Text(
+        title.tr,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: textColor,
+        ),
+      ),
       messageText: Text(
-        message,
-        style: TextStyle(fontSize: 14, color: textColor),
+        message.tr,
+        style: TextStyle(fontSize: 13.5, color: textColor),
       ),
     );
   }
@@ -57,7 +64,7 @@ class AppSnackBar {
     _show(
       title: title,
       message: message,
-      backgroundColor: Colors.green.shade600,
+      backgroundColor: AppColors.success,
       position: position,
       duration: duration,
       icon: icon,
@@ -136,7 +143,7 @@ class AppSnackBar {
       colorText: AppColors.background,
       duration: duration,
       margin: const EdgeInsets.all(16),
-      borderRadius: 12,
+      borderRadius: 16,
       snackStyle: SnackStyle.FLOATING,
       isDismissible: true,
       forwardAnimationCurve: Curves.easeOut,

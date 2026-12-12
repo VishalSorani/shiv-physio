@@ -11,7 +11,6 @@ import 'chat_conversation_screen.dart';
 
 class UserChatListController extends BaseController {
   static const String conversationListId = 'conversation_list';
-  static const String emptyStateId = 'empty_state';
   static const String unreadBadgeId = 'unread_badge';
 
   final ChatRepository _chatRepository;
@@ -26,7 +25,8 @@ class UserChatListController extends BaseController {
   int _totalUnreadCount = 0;
   int get totalUnreadCount => _totalUnreadCount;
 
-  bool get isEmpty => _conversations.isEmpty && !isLoading;
+  bool _isFirstLoad = true;
+  bool get isFirstLoad => _isFirstLoad;
 
   StreamSubscription<List<BaseConversationModel>>? _conversationsSubscription;
 
@@ -46,11 +46,14 @@ class UserChatListController extends BaseController {
   Future<void> initializeDoctorConversation() async {
     try {
       // Get or create conversation with doctor
-      final conversation = await _chatRepository.getOrCreateDoctorConversation();
-      
+      final conversation = await _chatRepository
+          .getOrCreateDoctorConversation();
+
       // Convert to BaseConversationModel for navigation
-      final baseConversation = await _chatRepository.getConversation(conversation.id);
-      
+      final baseConversation = await _chatRepository.getConversation(
+        conversation.id,
+      );
+
       // Navigate directly to the conversation
       navigationService.navigateToRoute(
         UserChatConversationScreen.chatConversationScreen,
@@ -59,11 +62,12 @@ class UserChatListController extends BaseController {
           'conversation': baseConversation,
         },
       );
-      
+
       // Track analytics
-      trackAnalyticsEvent('doctor_conversation_opened', parameters: {
-        'conversation_id': conversation.id,
-      });
+      trackAnalyticsEvent(
+        'doctor_conversation_opened',
+        parameters: {'conversation_id': conversation.id},
+      );
     } catch (e) {
       log(
         'Error initializing doctor conversation: $e',
@@ -74,10 +78,15 @@ class UserChatListController extends BaseController {
   }
 
   Future<void> loadConversations() async {
-    await handleAsyncOperation(() async {
-      _conversations = await _chatRepository.getConversations();
-      update([conversationListId, emptyStateId]);
-    });
+    try {
+      await handleAsyncOperation(() async {
+        _conversations = await _chatRepository.getConversations();
+      }, showLoading: false);
+    } catch (_) {
+      // Already reported by handleAsyncOperation
+    }
+    _isFirstLoad = false;
+    if (!isClosed) update([conversationListId]);
   }
 
   void _listenToConversations() {
@@ -85,7 +94,7 @@ class UserChatListController extends BaseController {
     _conversationsSubscription = _chatRepository.listenToConversations().listen(
       (conversations) {
         _conversations = conversations;
-        update([conversationListId, emptyStateId]);
+        update([conversationListId]);
         _loadUnreadCount();
       },
       onError: (error) {
@@ -118,48 +127,6 @@ class UserChatListController extends BaseController {
 
   String? getCurrentUserId() {
     return _storageService.getUser()?.id;
-  }
-
-  String getConversationTitle(BaseConversationModel conversation) {
-    final currentUserId = getCurrentUserId();
-    if (currentUserId == null) return 'Unknown';
-
-    if (conversation.isGroupChat) {
-      return conversation.title ?? 'Group Chat';
-    }
-
-    // For 1:1 chat, get the other participant's name
-    final otherParticipant = conversation.participantData.firstWhere(
-      (p) => p.userId != currentUserId,
-      orElse: () => conversation.participantData.first,
-    );
-
-    return otherParticipant.name ?? 'Unknown';
-  }
-
-  String? getConversationAvatar(BaseConversationModel conversation) {
-    final currentUserId = getCurrentUserId();
-    if (currentUserId == null) return null;
-
-    if (conversation.isGroupChat) {
-      return conversation.groupImage;
-    }
-
-    // For 1:1 chat, get the other participant's avatar
-    final otherParticipant = conversation.participantData.firstWhere(
-      (p) => p.userId != currentUserId,
-      orElse: () => conversation.participantData.first,
-    );
-
-    return otherParticipant.profileImage;
-  }
-
-  int getUnreadCount(BaseConversationModel conversation) {
-    final currentUserId = getCurrentUserId();
-    if (currentUserId == null) return 0;
-
-    final participant = conversation.findParticipant(currentUserId);
-    return participant?.unreadCount ?? 0;
   }
 
   @override

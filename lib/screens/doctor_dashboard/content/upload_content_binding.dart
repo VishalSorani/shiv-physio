@@ -1,25 +1,22 @@
 import 'package:get/get.dart';
-import '../../../data/models/content_item.dart';
-import '../../../data/modules/content_repository.dart';
-import 'upload_content_controller.dart';
+
+import '/data/models/content_item.dart';
+import '/data/modules/content_repository.dart';
+import '/screens/doctor_dashboard/content/upload_content_controller.dart';
 
 class UploadContentBinding extends Bindings {
-  final ContentType? initialType;
+  /// Post to edit; a new post when null.
+  final ContentItem? existing;
 
-  UploadContentBinding({this.initialType});
+  UploadContentBinding({this.existing});
 
   @override
   void dependencies() {
-    // Get existingContent from route arguments if available
-    final existingContent = Get.arguments as ContentItem?;
-    
     Get.put<UploadContentController>(
       UploadContentController(
         Get.find<ContentRepository>(),
-        initialType: initialType,
-        existingContent: existingContent,
+        existing: existing,
       ),
     );
   }
 }
-

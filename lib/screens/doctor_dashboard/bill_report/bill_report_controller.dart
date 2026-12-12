@@ -1,21 +1,19 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../data/base_class/base_controller.dart';
-import '../../../data/models/bill_report.dart';
-import '../../../data/models/user.dart' as app_models;
-import '../../../data/modules/patients_repository.dart';
-import '../../../data/service/storage_service.dart';
-import '../../../widgets/app_snackbar.dart';
-import 'bill_report_preview_screen.dart';
+import '/data/base_class/base_controller.dart';
+import '/data/models/bill_report.dart';
+import '/data/models/user.dart' as app_models;
+import '/data/modules/patients_repository.dart';
+import '/data/service/storage_service.dart';
+import '/screens/doctor_dashboard/bill_report/bill_report_preview_screen.dart';
+import '/screens/doctor_dashboard/patients/patients_screen.dart';
+import '/widgets/app_kit.dart';
+import '/widgets/app_snackbar.dart';
 
-/// Form state for the physiotherapy bill / report generator.
-/// Same fields and behaviour as physio_report_generator.html.
+/// Form for a physiotherapy bill: patient, treatments, sessions and fee.
 class BillReportController extends BaseController {
   static const String formId = 'bill_form';
-  static const String searchId = 'bill_patient_search';
   static const String tagsId = 'bill_tags';
   static const String datesId = 'bill_dates';
 
@@ -71,17 +69,11 @@ class BillReportController extends BaseController {
   final patientNameController = TextEditingController();
   final patientAgeController = TextEditingController();
   final diagnosisController = TextEditingController();
-  final searchController = TextEditingController();
   bool isHomeTreatment = false;
   String patientGender = 'M';
   DateTime? fromDate;
   DateTime? toDate;
   app_models.User? selectedPatient;
-
-  // ── Patient search ──
-  Timer? _searchDebounce;
-  bool isSearching = false;
-  List<app_models.User> searchResults = [];
 
   // ── Treatments ──
   final tagController = TextEditingController();
@@ -124,7 +116,6 @@ class BillReportController extends BaseController {
 
   @override
   void onClose() {
-    _searchDebounce?.cancel();
     for (final c in [
       doctorNameController,
       doctorQualController,
@@ -134,7 +125,6 @@ class BillReportController extends BaseController {
       patientNameController,
       patientAgeController,
       diagnosisController,
-      searchController,
       tagController,
       priceController,
     ]) {
@@ -171,46 +161,27 @@ class BillReportController extends BaseController {
     update([formId]);
   }
 
-  void onSearchChanged(String query) {
-    _searchDebounce?.cancel();
-    final q = query.trim();
-    if (q.isEmpty) {
-      searchResults = [];
-      isSearching = false;
-      update([searchId]);
-      return;
-    }
-    isSearching = true;
-    update([searchId]);
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
-      try {
-        final results = await _patientsRepository.getPatients(
-          page: 1,
-          limit: 8,
-          searchQuery: q,
-        );
-        if (searchController.text.trim() != q) return; // stale
-        searchResults = results.map((p) => p.patient).toList();
-      } catch (_) {
-        searchResults = [];
-      } finally {
-        isSearching = false;
-        update([searchId]);
-      }
-    });
+  Future<void> onPatientTap() async {
+    final picked = await PatientPickerScreen.open();
+    if (picked != null) await selectPatient(picked);
   }
+
+  /// Amount of the bill as it stands.
+  int get totalAmount =>
+      totalSessions * (int.tryParse(priceController.text.trim()) ?? 0);
+
+  /// Refresh the total while the fee is typed.
+  void onPriceChanged(String _) => update([datesId]);
 
   /// Fill the form from an existing patient and their latest treatment plan.
   Future<void> selectPatient(app_models.User patient) async {
     selectedPatient = patient;
-    searchController.clear();
-    searchResults = [];
     patientNameController.text = patient.fullName ?? '';
     patientAgeController.text = patient.age?.toString() ?? '';
     patientGender = (patient.gender ?? '').toLowerCase() == 'female'
         ? 'F'
         : 'M';
-    update([searchId, formId]);
+    update([formId]);
 
     try {
       final plans = await _patientsRepository.getPatientTreatmentPlans(
@@ -234,11 +205,6 @@ class BillReportController extends BaseController {
     } catch (_) {
       // Pre-fill is a convenience; the doctor can still type everything.
     }
-  }
-
-  void clearSelectedPatient() {
-    selectedPatient = null;
-    update([searchId]);
   }
 
   /// "- SQE\n- SLR\n1. Gait training" → [SQE, SLR, Gait training]
@@ -306,8 +272,8 @@ class BillReportController extends BaseController {
   void addDate(DateTime date) {
     if (_hasDate(date)) {
       AppSnackBar.info(
-        title: 'Already added',
-        message: 'This date is already in the list',
+        title: 'Already added'.tr,
+        message: 'This date is already in the list'.tr,
       );
       return;
     }
@@ -321,15 +287,15 @@ class BillReportController extends BaseController {
     final to = rangeTo;
     if (from == null || to == null) {
       AppSnackBar.error(
-        title: 'Select dates',
-        message: 'Please select both From and To dates.',
+        title: 'Select dates'.tr,
+        message: 'Please select both From and To dates.'.tr,
       );
       return;
     }
     if (from.isAfter(to)) {
       AppSnackBar.error(
-        title: 'Invalid range',
-        message: 'From date must be before To date.',
+        title: 'Invalid range'.tr,
+        message: 'From date must be before To date.'.tr,
       );
       return;
     }
@@ -347,8 +313,8 @@ class BillReportController extends BaseController {
     update([datesId]);
     if (added == 0) {
       AppSnackBar.info(
-        title: 'No new dates',
-        message: 'All dates already exist or all days are excluded.',
+        title: 'No new dates'.tr,
+        message: 'All dates already exist or all days are excluded.'.tr,
       );
     }
   }
@@ -363,7 +329,17 @@ class BillReportController extends BaseController {
     update([datesId]);
   }
 
-  void clearDates() {
+  Future<void> clearDates() async {
+    final confirmed = await showAppConfirm(
+      Get.context!,
+      title: 'Remove all dates?'.tr,
+      message: 'All @count session dates are taken off the bill.'.trParams({
+        'count': '${dates.length}',
+      }),
+      confirmLabel: 'Remove all'.tr,
+      destructive: true,
+    );
+    if (!confirmed) return;
     dates.clear();
     update([datesId]);
   }
@@ -373,8 +349,8 @@ class BillReportController extends BaseController {
   Future<void> generateReport() async {
     if (dates.isEmpty) {
       AppSnackBar.error(
-        title: 'No sessions',
-        message: 'Please add at least one session date.',
+        title: 'No sessions'.tr,
+        message: 'Please add at least one session date.'.tr,
       );
       return;
     }
@@ -391,42 +367,22 @@ class BillReportController extends BaseController {
 
     // Warn about details that would be blank or dropped from the bill.
     final missing = <String>[
-      if (patientNameController.text.trim().isEmpty) 'Patient Name',
-      if (patientAgeController.text.trim().isEmpty) 'Age',
-      if (diagnosisController.text.trim().isEmpty) 'Diagnosis',
-      if (tags.isEmpty)
-        'Treatments (the treatment & diagnosis line is skipped)',
+      if (patientNameController.text.trim().isEmpty) 'patient name'.tr,
+      if (patientAgeController.text.trim().isEmpty) 'age'.tr,
+      if (diagnosisController.text.trim().isEmpty) 'diagnosis'.tr,
+      if (tags.isEmpty) 'Treatments'.tr,
     ];
     if (missing.isNotEmpty) {
-      final proceed = await Get.dialog<bool>(
-        AlertDialog(
-          title: const Text('Some details are missing'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('These will be blank or missing on the bill:'),
-              const SizedBox(height: 8),
-              for (final m in missing)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('•  $m'),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Get.back(result: false),
-              child: const Text('Fill details'),
-            ),
-            TextButton(
-              onPressed: () => Get.back(result: true),
-              child: const Text('Generate anyway'),
-            ),
-          ],
-        ),
+      final proceed = await showAppConfirm(
+        Get.context!,
+        title: 'Some details are missing'.tr,
+        message: 'These stay empty on the bill: @names.'.trParams({
+          'names': missing.join(', '),
+        }),
+        confirmLabel: 'Continue anyway'.tr,
+        cancelLabel: 'Fill in'.tr,
       );
-      if (proceed != true) return;
+      if (!proceed) return;
     }
 
     final price = int.tryParse(priceController.text.trim()) ?? defaultPrice;

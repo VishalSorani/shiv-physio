@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
-import '../../core/constants/app_constants.dart';
 import '../../data/base_class/base_controller.dart';
 import '../../data/modules/auth_repository.dart';
 import '../../data/service/remote_config_service.dart';
@@ -13,11 +11,9 @@ import '../doctor_dashboard/doctor_dashboard_screen.dart';
 import '../user_dashboard/user_dashboard_screen.dart';
 import '../user_dashboard/profile_setup/profile_setup_screen.dart';
 
-class LoginController extends BaseController with GetTickerProviderStateMixin {
+class LoginController extends BaseController {
   // GetBuilder IDs
-  static const String headerId = 'login_header';
   static const String buttonId = 'login_google_button';
-  static const String footerId = 'login_footer';
 
   final AuthRepository _authRepository;
   final StorageService _storageService;
@@ -29,23 +25,6 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
     this._remoteConfigService,
   );
 
-  // Animations
-  late final AnimationController _entranceController;
-  late final AnimationController _logoPulseController;
-  late final AnimationController _buttonPressController;
-
-  late final Animation<double> headerOpacity;
-  late final Animation<Offset> headerOffset;
-
-  late final Animation<double> buttonOpacity;
-  late final Animation<Offset> buttonOffset;
-
-  late final Animation<double> logoPulseScale;
-  late final Animation<double> buttonScale;
-
-  bool _animationsEnabled = true;
-  bool get animationsEnabled => _animationsEnabled;
-
   bool _isSigningIn = false;
   bool get isSigningIn => _isSigningIn;
 
@@ -54,106 +33,6 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
     super.onInit();
     // Track screen view
     trackScreenView('login_screen');
-
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-
-    _logoPulseController = AnimationController(
-      vsync: this,
-      duration: AppConstants.shortAnimation,
-    );
-
-    _buttonPressController = AnimationController(
-      vsync: this,
-      duration: AppConstants.microAnimation,
-      lowerBound: 0,
-      upperBound: 1,
-    );
-
-    headerOpacity = CurvedAnimation(
-      parent: _entranceController,
-      curve: Curves.easeOut,
-    );
-    headerOffset = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero)
-        .animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: Curves.easeOutCubic,
-          ),
-        );
-
-    buttonOpacity = CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.15, 1.0, curve: Curves.easeOut),
-    );
-    buttonOffset = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero)
-        .animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: const Interval(0.15, 1.0, curve: Curves.easeOutCubic),
-          ),
-        );
-
-    logoPulseScale = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1.0,
-          end: 0.96,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 50,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 0.96,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 50,
-      ),
-    ]).animate(_logoPulseController);
-
-    buttonScale = Tween<double>(begin: 1.0, end: 0.98).animate(
-      CurvedAnimation(parent: _buttonPressController, curve: Curves.easeOut),
-    );
-
-    _startEntrance();
-  }
-
-  void configureAnimations({required bool enabled}) {
-    if (_animationsEnabled == enabled) return;
-    _animationsEnabled = enabled;
-    if (!_animationsEnabled) {
-      _entranceController.value = 1.0;
-      update([headerId, buttonId, footerId]);
-      return;
-    }
-    _startEntrance();
-  }
-
-  Future<void> _startEntrance() async {
-    if (!_animationsEnabled) return;
-    await _safeHaptic(() => HapticFeedback.lightImpact());
-    await _entranceController.forward(from: 0);
-  }
-
-  Future<void> onLogoTap() async {
-    await _safeHaptic(() => HapticFeedback.selectionClick());
-    if (_animationsEnabled) {
-      await _logoPulseController.forward(from: 0);
-    }
-  }
-
-  Future<void> onGooglePressDown() async {
-    if (!_animationsEnabled) return;
-    await _buttonPressController.forward();
-    update([buttonId]);
-  }
-
-  Future<void> onGooglePressUp() async {
-    if (!_animationsEnabled) return;
-    await _buttonPressController.reverse();
-    update([buttonId]);
   }
 
   Future<void> onGoogleSignIn() async {
@@ -161,9 +40,7 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
     await _safeHaptic(() => HapticFeedback.selectionClick());
 
     // Track login attempt
-    trackAnalyticsEvent('login_attempt', parameters: {
-      'method': 'google',
-    });
+    trackAnalyticsEvent('login_attempt', parameters: {'method': 'google'});
 
     _isSigningIn = true;
     update([buttonId]);
@@ -196,14 +73,20 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
         await setAnalyticsUserProperties({
           'user_type': isDoctor ? 'doctor' : 'patient',
         });
-        await setCrashlyticsCustomKey('user_type', isDoctor ? 'doctor' : 'patient');
+        await setCrashlyticsCustomKey(
+          'user_type',
+          isDoctor ? 'doctor' : 'patient',
+        );
       }
 
       // Track successful login
-      trackAnalyticsEvent('login_success', parameters: {
-        'method': 'google',
-        'user_type': isDoctor ? 'doctor' : 'patient',
-      });
+      trackAnalyticsEvent(
+        'login_success',
+        parameters: {
+          'method': 'google',
+          'user_type': isDoctor ? 'doctor' : 'patient',
+        },
+      );
 
       // Check if user is a doctor or patient
       if (isDoctor) {
@@ -229,10 +112,10 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
       }
     } catch (e) {
       // Track login failure
-      trackAnalyticsEvent('login_failure', parameters: {
-        'method': 'google',
-        'error': e.toString(),
-      });
+      trackAnalyticsEvent(
+        'login_failure',
+        parameters: {'method': 'google', 'error': e.toString()},
+      );
       rethrow;
     } finally {
       _isSigningIn = false;
@@ -247,8 +130,8 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
 
       if (termsUrl.isEmpty) {
         AppSnackBar.error(
-          title: 'Error',
-          message: 'Terms of Service URL is not configured',
+          title: 'Error'.tr,
+          message: 'Terms of Service URL is not configured'.tr,
         );
         return;
       }
@@ -256,20 +139,21 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
       final opened = await launchExternalHttpUrl(termsUrl);
       if (!opened) {
         AppSnackBar.error(
-          title: 'Error',
-          message: 'Could not open Terms of Service URL',
+          title: 'Error'.tr,
+          message: 'Could not open Terms of Service URL'.tr,
         );
         return;
       }
 
-      trackAnalyticsEvent('terms_of_service_opened', parameters: {
-        'source': 'login_screen',
-      });
+      trackAnalyticsEvent(
+        'terms_of_service_opened',
+        parameters: {'source': 'login_screen'},
+      );
     } catch (e) {
       debugPrint('Error opening Terms of Service: $e');
       AppSnackBar.error(
-        title: 'Error',
-        message: 'Failed to open Terms of Service',
+        title: 'Error'.tr,
+        message: 'Failed to open Terms of Service'.tr,
       );
     }
   }
@@ -281,8 +165,8 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
 
       if (privacyUrl.isEmpty) {
         AppSnackBar.error(
-          title: 'Error',
-          message: 'Privacy Policy URL is not configured',
+          title: 'Error'.tr,
+          message: 'Privacy Policy URL is not configured'.tr,
         );
         return;
       }
@@ -290,20 +174,21 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
       final opened = await launchExternalHttpUrl(privacyUrl);
       if (!opened) {
         AppSnackBar.error(
-          title: 'Error',
-          message: 'Could not open Privacy Policy URL',
+          title: 'Error'.tr,
+          message: 'Could not open Privacy Policy URL'.tr,
         );
         return;
       }
 
-      trackAnalyticsEvent('privacy_policy_opened', parameters: {
-        'source': 'login_screen',
-      });
+      trackAnalyticsEvent(
+        'privacy_policy_opened',
+        parameters: {'source': 'login_screen'},
+      );
     } catch (e) {
       debugPrint('Error opening Privacy Policy: $e');
       AppSnackBar.error(
-        title: 'Error',
-        message: 'Failed to open Privacy Policy',
+        title: 'Error'.tr,
+        message: 'Failed to open Privacy Policy'.tr,
       );
     }
   }
@@ -319,13 +204,5 @@ class LoginController extends BaseController with GetTickerProviderStateMixin {
     // Login should be usable offline, but sign-in needs network.
     // ignore: discarded_futures
     handleNetworkChangeDefault(isConnected);
-  }
-
-  @override
-  void onClose() {
-    _entranceController.dispose();
-    _logoPulseController.dispose();
-    _buttonPressController.dispose();
-    super.onClose();
   }
 }

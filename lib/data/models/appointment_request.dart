@@ -40,6 +40,16 @@ class AppointmentRequest {
     return {...appointment.toJson(), 'patient': patient.toJson()};
   }
 
+  /// Who the visit is for: the patient, or the person they booked for.
+  String get visitorName {
+    final other = appointment.bookedFor == 'other'
+        ? appointment.otherPersonName?.trim() ?? ''
+        : '';
+    if (other.isNotEmpty) return other;
+    final name = patient.fullName?.trim() ?? '';
+    return name.isEmpty ? 'Patient' : name;
+  }
+
   /// Get formatted date string
   String get formattedDate {
     final localStart = appointment.startAt.toLocal();

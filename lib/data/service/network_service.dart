@@ -154,13 +154,13 @@ class NetworkService extends GetxService {
       WillPopScope(
         onWillPop: () async => false,
         child: AlertDialog(
-          title: const Text(
-            'No Internet Connection',
+          title: Text(
+            'No Internet Connection'.tr,
             style: TextStyle(fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
-          content: const Text(
-            'Please check your internet connection and try again. Make sure you are connected to the internet and try again.',
+          content: Text(
+            'Please check your internet connection and try again. Make sure you are connected to the internet and try again.'.tr,
             textAlign: TextAlign.center,
           ),
           shape: RoundedRectangleBorder(
@@ -191,8 +191,8 @@ class NetworkService extends GetxService {
                   _showOrDismissDialog();
                 }
               },
-              child: const Text(
-                'Retry',
+              child: Text(
+                'Retry'.tr,
                 style: TextStyle(color: Colors.white, fontSize: 16),
               ),
             ),

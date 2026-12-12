@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
-import '../../../data/modules/patients_repository.dart';
-import 'patients_controller.dart';
+
+import '/data/modules/patients_repository.dart';
+import '/screens/doctor_dashboard/patients/patients_controller.dart';
 
 class PatientManagementBinding extends Bindings {
   @override
@@ -10,4 +11,3 @@ class PatientManagementBinding extends Bindings {
     );
   }
 }
-

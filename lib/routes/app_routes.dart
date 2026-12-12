@@ -31,11 +31,6 @@ class AppPages {
       binding: ProfileSetupBinding(),
     ),
     GetPage(
-      name: ContentScreen.contentScreen,
-      page: () => const ContentScreen(),
-      binding: ContentBinding(),
-    ),
-    GetPage(
       name: BookAppointmentScreen.bookAppointmentScreen,
       page: () => const BookAppointmentScreen(),
       binding: BookAppointmentBinding(),

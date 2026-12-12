@@ -1,30 +1,34 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../core/constants/app_colors.dart';
-import '../../../data/base_class/base_controller.dart';
-import '../../../data/modules/appointments_repository.dart';
-import '../../../data/modules/chat_repository.dart';
-import '../../../data/modules/content_repository.dart';
-import '../../../data/modules/notification_repository.dart';
-import '../../../data/models/appointment.dart';
-import '../../../data/models/content_item.dart';
-import '../../../data/service/storage_service.dart';
-import '../../doctor_dashboard/content/content_viewer_dialogs.dart' as viewer;
-import '../../user_dashboard/book_appointment/book_appointment_screen.dart';
-import '../../user_dashboard/chat/chat_conversation_screen.dart';
-import '../../user_dashboard/content/content_screen.dart';
-import '../../user_dashboard/notifications/notifications_screen.dart';
-import '../../user_dashboard/notifications/notifications_binding.dart';
-import '../../user_dashboard/user_dashboard_controller.dart';
-import '../../user_dashboard/user_dashboard_screen.dart';
-import '../bills/my_bills_binding.dart';
-import '../bills/my_bills_screen.dart';
+
+import '/data/base_class/base_controller.dart';
+import '/data/models/appointment.dart';
+import '/data/models/available_slot.dart';
+import '/data/models/content_item.dart';
+import '/data/models/user.dart';
+import '/data/modules/appointments_repository.dart';
+import '/data/modules/chat_repository.dart';
+import '/data/modules/content_repository.dart';
+import '/data/modules/notification_repository.dart';
+import '/data/service/storage_service.dart';
+import '/screens/user_dashboard/bills/my_bills_binding.dart';
+import '/screens/user_dashboard/bills/my_bills_screen.dart';
+import '/screens/user_dashboard/chat/chat_conversation_screen.dart';
+import '/screens/user_dashboard/clinic/clinic_screen.dart';
+import '/screens/user_dashboard/content/content_controller.dart';
+import '/screens/user_dashboard/exercises/exercises_controller.dart';
+import '/screens/user_dashboard/history/treatment_history_binding.dart';
+import '/screens/user_dashboard/history/treatment_history_screen.dart';
+import '/screens/user_dashboard/notifications/notifications_binding.dart';
+import '/screens/user_dashboard/notifications/notifications_screen.dart';
+import '/screens/user_dashboard/user_dashboard_controller.dart';
+import '/utils/contact_actions.dart';
+import '/utils/formatters.dart';
 
 class HomeController extends BaseController {
-  static const String contentId = 'home_content';
+  static const String headerId = 'home_header';
   static const String appointmentId = 'home_appointment';
   static const String highlightsId = 'home_highlights';
-  static const String recoveryId = 'home_recovery';
+  static const String doctorId = 'home_doctor';
   static const String notificationBadgeId = 'notification_badge';
 
   final StorageService _storageService;
@@ -42,371 +46,177 @@ class HomeController extends BaseController {
   );
 
   // User info
-  String? get userName => _storageService.getUser()?.fullName;
+  String get userName => _storageService.getUser()?.fullName?.trim() ?? '';
+  String get firstName => userName.split(' ').first;
   String? get avatarUrl => _storageService.getUser()?.avatarUrl;
 
-  // Upcoming appointment data
-  Appointment? _upcomingAppointment;
-  Appointment? get upcomingAppointment => _upcomingAppointment;
+  /// Next visit that is confirmed or waiting for the doctor.
+  Appointment? _nextAppointment;
+  Appointment? get nextAppointment => _nextAppointment;
 
-  // Doctor info data
-  Map<String, dynamic>? _doctorInfo;
-  Map<String, dynamic>? get doctorInfo => _doctorInfo;
+  bool _appointmentLoaded = false;
+  bool get appointmentLoaded => _appointmentLoaded;
 
-  bool get hasUpcomingAppointment => _upcomingAppointment != null;
-
-  String get upcomingAppointmentTitle => 'Physiotherapy Session';
-  String get upcomingDoctorName {
-    if (_upcomingAppointment != null) {
-      // Get from appointment doctor info if available
-      return 'Dr. Pradip Chauhan'; // TODO: Get from appointment
-    }
-    // Get from doctor info
-    return _doctorInfo?['full_name']?.toString() ?? 'Dr. Pradip Chauhan';
+  /// Earliest slot a patient can book right now.
+  AvailableSlot? _nextSlot;
+  String get nextSlotLabel {
+    final slot = _nextSlot;
+    if (slot == null) return 'Pick a day and time'.tr;
+    return 'Next free: @day, @time'.trParams({
+      'day': formatRelativeDay(slot.slotStartAt),
+      'time': formatTime(slot.slotStartAt),
+    });
   }
 
-  String get upcomingDoctorSpecialization {
-    if (_upcomingAppointment != null) {
-      return 'Senior Physiotherapist'; // TODO: Get from appointment
-    }
-    return _doctorInfo?['specializations']?.toString() ??
-        _doctorInfo?['title']?.toString() ??
-        'Senior Physiotherapist';
-  }
+  User? _doctor;
+  User? get doctor => _doctor;
+  String get doctorName => formatDoctorName(_doctor?.fullName);
 
-  String? get upcomingDoctorAvatarUrl {
-    if (_upcomingAppointment != null) {
-      return null; // TODO: Get from appointment
-    }
-    return _doctorInfo?['avatar_url']?.toString();
-  }
+  /// "BPT, MPT · 12 yrs · Shiv Physiotherapy Clinic"
+  String get doctorSummary => [
+    _doctor?.qualifications ?? _doctor?.title,
+    if (_doctor?.yearsOfExperience != null)
+      '@years yrs'.trParams({'years': '${_doctor!.yearsOfExperience}'}),
+    _doctor?.clinicName,
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
 
-  String? get doctorTitle => _doctorInfo?['title']?.toString();
-  String? get clinicName => _doctorInfo?['clinic_name']?.toString();
-  String? get clinicAddress => _doctorInfo?['clinic_address']?.toString();
-
-  String get upcomingTime {
-    if (_upcomingAppointment == null) return 'No upcoming appointment';
-    final time = _upcomingAppointment!.startAt;
-    final hour = time.hour > 12
-        ? time.hour - 12
-        : (time.hour == 0 ? 12 : time.hour);
-    final minute = time.minute.toString().padLeft(2, '0');
-    final period = time.hour >= 12 ? 'PM' : 'AM';
-    return '$hour:$minute $period';
-  }
-
-  String get upcomingDate {
-    if (_upcomingAppointment == null) return '';
-    final now = DateTime.now();
-    final appointmentDate = _upcomingAppointment!.startAt;
-
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-    if (appointmentDate.year == now.year &&
-        appointmentDate.month == now.month &&
-        appointmentDate.day == now.day) {
-      return 'Today, ${appointmentDate.day} ${months[appointmentDate.month - 1]}';
-    } else if (appointmentDate.year == now.year &&
-        appointmentDate.month == now.month &&
-        appointmentDate.day == now.day + 1) {
-      return 'Tomorrow, ${appointmentDate.day} ${months[appointmentDate.month - 1]}';
-    } else {
-      return '${weekdays[appointmentDate.weekday - 1]}, ${appointmentDate.day} ${months[appointmentDate.month - 1]}';
-    }
-  }
-
-  // Content items (replaces clinic highlights)
   List<ContentItem> _contentItems = [];
   List<ContentItem> get contentItems => _contentItems;
 
-  // Recovery items (content items for recovery section)
-  List<ContentItem> _recoveryItems = [];
-  List<ContentItem> get recoveryItems => _recoveryItems;
-
-  // Unread notification count
   int _unreadNotificationCount = 0;
-  int get unreadNotificationCount => _unreadNotificationCount;
   bool get hasUnreadNotifications => _unreadNotificationCount > 0;
 
   @override
   void onInit() {
     super.onInit();
-    // Track screen view
     trackScreenView('user_home_screen');
     loadData();
     loadUnreadNotificationCount();
   }
 
-  Future<void> loadData() async {
-    await handleAsyncOperation(() async {
-      await Future.wait([loadAppointment(), loadContent()]);
-    });
+  Future<void> loadData() => Future.wait([
+    _load(appointmentId, () async {
+      try {
+        _nextAppointment = await _appointmentsRepository.getNextAppointment();
+      } finally {
+        _appointmentLoaded = true;
+      }
+    }),
+    _load(appointmentId, () async {
+      final slots = await _appointmentsRepository.getAvailableSlots();
+      _nextSlot = slots.isEmpty ? null : slots.first;
+    }),
+    _load(doctorId, () async {
+      final info = await _appointmentsRepository.getDoctorInfo();
+      _doctor = info == null ? null : User.fromJson(info);
+    }),
+    _load(highlightsId, () async {
+      final items = await _contentRepository.getContentItemsForPatients();
+      _contentItems = items.take(6).toList();
+    }),
+  ]);
+
+  /// Load one section. A failing section keeps its old content so the rest of
+  /// the home screen still works; repositories log the error.
+  Future<void> _load(String id, Future<void> Function() load) async {
+    try {
+      await load();
+    } catch (_) {
+      // Logged by the repository
+    } finally {
+      update([id]);
+    }
   }
 
-  /// Refresh data (for pull-to-refresh, doesn't show loading screen)
-  Future<void> refreshData() async {
-    await Future.wait([
-      loadAppointment(),
-      loadContent(),
-      loadUnreadNotificationCount(),
-    ]);
-  }
+  /// Pull to refresh
+  Future<void> refreshData() => Future.wait([
+    loadData(),
+    loadUnreadNotificationCount(),
+    if (Get.isRegistered<ExercisesController>())
+      Get.find<ExercisesController>().load(),
+  ]);
 
   Future<void> loadUnreadNotificationCount() async {
     try {
       _unreadNotificationCount = await _notificationRepository
           .getUnreadNotificationCount();
       update([notificationBadgeId]);
-    } catch (e) {
-      // Error handled by repository
+    } catch (_) {
+      // Logged by the repository
     }
   }
 
-  Future<void> loadAppointment() async {
-    try {
-      _upcomingAppointment = await _appointmentsRepository.getNextAppointment();
+  /// Name or photo changed on the profile screen.
+  void onProfileUpdated() => update([headerId]);
 
-      // If no appointment, load doctor info
-      if (_upcomingAppointment == null) {
-        await loadDoctorInfo();
-      }
-
-      update([appointmentId]);
-    } catch (e) {
-      // Error handled by repository
-      // Still try to load doctor info if appointment failed
-      if (_upcomingAppointment == null) {
-        await loadDoctorInfo();
-        update([appointmentId]);
-      }
-    }
-  }
-
-  Future<void> loadDoctorInfo() async {
-    try {
-      _doctorInfo = await _appointmentsRepository.getDoctorInfo();
-    } catch (e) {
-      // Error handled by repository
-    }
-  }
-
-  Future<void> loadContent() async {
-    try {
-      final allContent = await _contentRepository.getContentItemsForPatients();
-
-      // Get first 3 items for highlights
-      _contentItems = allContent.take(3).toList();
-
-      // Get recovery items (exercise category)
-      _recoveryItems = allContent
-          .where((item) => item.category == ContentCategory.exercise)
-          .take(2)
-          .toList();
-
-      update([highlightsId, recoveryId]);
-    } catch (e) {
-      // Error handled by repository
-    }
-  }
+  UserDashboardController get _dashboard => Get.find<UserDashboardController>();
 
   void onNotificationTap() {
     Get.to(
       () => const NotificationsScreen(),
       binding: NotificationsBinding(),
-    )?.then((_) {
-      // Refresh unread count when returning from notifications screen
-      loadUnreadNotificationCount();
-    });
+    )?.then((_) => loadUnreadNotificationCount());
   }
 
-  void onProfileTap() {
-    // TODO: Navigate to profile
-  }
+  void onProfileTap() =>
+      _dashboard.onBottomNavTap(UserDashboardController.profileTabIndex);
 
-  void onAppointmentTap() {
-    // TODO: Navigate to appointment details
-  }
+  void onExercisesTap() =>
+      _dashboard.onBottomNavTap(UserDashboardController.exercisesTabIndex);
 
-  void onRescheduleTap() {
-    // TODO: Navigate to reschedule
-  }
+  void onBookTap() => _dashboard.openBooking(Get.context!);
 
-  void onBookTap() {
-    // Check if booking is allowed based on city availability
-    try {
-      final dashboardController = Get.find<UserDashboardController>();
-      final context = Get.context;
-      if (context != null && !dashboardController.canBookAppointment(context)) {
-        return; // Dialog shown by canBookAppointment
-      }
-    } catch (e) {
-      // If UserDashboardController not found, allow navigation (graceful degradation)
-      debugPrint('Error checking city availability: $e');
-    }
+  void onRescheduleTap() =>
+      _dashboard.openBooking(Get.context!, reschedule: _nextAppointment);
 
-    navigationService.navigateToRoute(
-      BookAppointmentScreen.bookAppointmentScreen,
-    );
-  }
+  void onDirectionsTap() => openMap(_doctor!.clinicAddress!);
 
-  void onBillsTap() {
-    Get.to(() => const MyBillsScreen(), binding: MyBillsBinding());
-  }
+  void onBillsTap() =>
+      Get.to(() => const MyBillsScreen(), binding: MyBillsBinding());
 
-  void onHistoryTap() {
-    // Navigate to appointments tab (Schedule tab)
-    try {
-      final dashboardController = Get.find<UserDashboardController>();
-      dashboardController.onBottomNavTap(
-        UserDashboardController.appointmentsTabIndex,
-      );
-    } catch (e) {
-      // If UserDashboardController is not found, navigate using navigation service
-      // This handles cases where we're not in the dashboard context
-      navigationService.navigateToRoute(
-        UserDashboardScreen.userDashboardScreen,
-      );
-    }
-  }
+  void onHistoryTap() => Get.to(
+    () => const TreatmentHistoryScreen(),
+    binding: TreatmentHistoryBinding(),
+  );
 
-  Future<void> onChatTap() async {
-    await handleAsyncOperation(() async {
-      try {
-        // Get or create conversation with doctor
-        final conversation = await _chatRepository
-            .getOrCreateDoctorConversation();
+  void onReportsTap() => Get.to(
+    () => const PatientDocumentsScreen(),
+    binding: TreatmentHistoryBinding(),
+  );
 
-        // Get BaseConversationModel with rich user data
-        final baseConversation = await _chatRepository.getConversation(
-          conversation.id,
-        );
-
-        // Navigate to chat conversation screen
-        navigationService.navigateToRoute(
-          UserChatConversationScreen.chatConversationScreen,
-          arguments: {
-            'conversationId': conversation.id,
-            'conversation': baseConversation,
-          },
-        );
-
-        // Track analytics
-        trackAnalyticsEvent(
-          'chat_started_from_home',
-          parameters: {'conversation_id': conversation.id},
-        );
-      } catch (e) {
-        // Error is already logged in repository
-        rethrow;
-      }
-    });
-  }
+  void onDoctorTap() =>
+      Get.to(() => const ClinicScreen(), binding: ClinicBinding());
 
   void onSeeAllHighlightsTap() {
-    navigationService.navigateToRoute(ContentScreen.contentScreen);
+    Get.find<ContentController>().onFilterChanged(0);
+    _dashboard.onBottomNavTap(UserDashboardController.feedTabIndex);
   }
 
-  void onHighlightTap(int index) {
-    if (index < 0 || index >= _contentItems.length) return;
-    final content = _contentItems[index];
-    _showContent(content);
+  void onHighlightTap(ContentItem item) {
+    Get.find<ContentController>().openPost(item);
+    _dashboard.onBottomNavTap(UserDashboardController.feedTabIndex);
   }
 
-  void onRecoveryItemTap(int index) {
-    if (index < 0 || index >= _recoveryItems.length) return;
-    final content = _recoveryItems[index];
-    _showContent(content);
-  }
-
-  void _showContent(ContentItem content) {
-    if (content.type == ContentType.video) {
-      // Show video player dialog
-      Get.dialog(
-        Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(16),
-          child: viewer.VideoPlayerDialog(item: content),
-        ),
-        barrierDismissible: true,
+  /// Open the one-to-one chat with the doctor.
+  Future<void> onChatTap() async {
+    await handleAsyncOperation(() async {
+      final conversation = await _chatRepository
+          .getOrCreateDoctorConversation();
+      final details = await _chatRepository.getConversation(conversation.id);
+      navigationService.navigateToRoute(
+        UserChatConversationScreen.chatConversationScreen,
+        arguments: {'conversationId': conversation.id, 'conversation': details},
       );
-    } else {
-      // Show image viewer dialog
-      Get.dialog(
-        Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(16),
-          child: viewer.ImageViewerDialog(item: content),
-        ),
-        barrierDismissible: true,
+      trackAnalyticsEvent(
+        'chat_started_from_home',
+        parameters: {'conversation_id': conversation.id},
       );
-    }
-  }
-
-  String? getContentImageUrl(ContentItem content) {
-    if (content.type == ContentType.video) {
-      return content.thumbnailUrl ?? content.fileUrl;
-    }
-    return content.fileUrl;
-  }
-
-  String? getContentBadge(ContentItem content) {
-    switch (content.category) {
-      case ContentCategory.exercise:
-        if (content.description?.toLowerCase().contains('beginner') == true) {
-          return 'Beginner';
-        } else if (content.description?.toLowerCase().contains('advanced') ==
-            true) {
-          return 'Advanced';
-        }
-        return null;
-      case ContentCategory.promotional:
-        return 'New';
-      default:
-        return null;
-    }
-  }
-
-  Color? getContentBadgeColor(ContentItem content) {
-    final badge = getContentBadge(content);
-    if (badge == 'Beginner') {
-      return Colors.white;
-    } else if (badge == 'Advanced') {
-      return AppColors.primary;
-    } else if (badge == 'New') {
-      return AppColors.primary;
-    }
-    return null;
-  }
-
-  String? getDuration(ContentItem content) {
-    if (content.duration != null) {
-      final minutes = content.duration! ~/ 60;
-      final seconds = content.duration! % 60;
-      return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
-    return null;
+    });
   }
 
   @override
   void handleNetworkChange(bool isConnected) {
     handleNetworkChangeDefault(isConnected);
-    if (isConnected) {
-      loadData();
-    }
+    if (isConnected) loadData();
   }
 }

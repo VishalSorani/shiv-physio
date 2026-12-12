@@ -17,10 +17,10 @@ import 'package:shiv_physio_app/data/service/theme_service.dart';
 import 'package:shiv_physio_app/data/modules/auth_repository.dart';
 import 'package:shiv_physio_app/data/modules/availability_repository.dart';
 import 'package:shiv_physio_app/data/modules/profile_repository.dart';
-import 'package:shiv_physio_app/data/modules/doctor_home_repository.dart';
 import 'package:shiv_physio_app/data/modules/appointments_repository.dart';
 import 'package:shiv_physio_app/data/modules/patients_repository.dart';
 import 'package:shiv_physio_app/data/modules/bills_repository.dart';
+import 'package:shiv_physio_app/data/modules/exercise_repository.dart';
 import 'package:shiv_physio_app/data/modules/content_repository.dart';
 import 'package:shiv_physio_app/data/modules/notification_repository.dart';
 import 'package:shiv_physio_app/data/modules/chat_repository.dart';
@@ -121,14 +121,6 @@ Future<void> init() async {
     fenix: true,
   );
 
-  Get.lazyPut<DoctorHomeRepository>(
-    () => DoctorHomeRepository(
-      supabase: Get.find<SupabaseClient>(),
-      storageService: Get.find<StorageService>(),
-    ),
-    fenix: true,
-  );
-
   Get.lazyPut<NotificationRepository>(
     () => NotificationRepository(
       supabase: Get.find<SupabaseClient>(),
@@ -148,6 +140,14 @@ Future<void> init() async {
 
   Get.lazyPut<PatientsRepository>(
     () => PatientsRepository(
+      supabase: Get.find<SupabaseClient>(),
+      storageService: Get.find<StorageService>(),
+    ),
+    fenix: true,
+  );
+
+  Get.lazyPut<ExerciseRepository>(
+    () => ExerciseRepository(
       supabase: Get.find<SupabaseClient>(),
       storageService: Get.find<StorageService>(),
     ),

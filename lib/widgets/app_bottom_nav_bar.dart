@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import '../core/constants/app_colors.dart';
-import '../core/constants/app_constants.dart';
+
+import '/core/constants/app_colors.dart';
+import '/core/constants/app_constants.dart';
+import 'app_icon.dart';
+import 'app_tappable.dart';
 
 /// Bottom navigation bar item data
 class BottomNavItem {
-  final IconData icon;
-  final IconData? selectedIcon;
+  final AppIcons icon;
   final String label;
   final int index;
 
   const BottomNavItem({
     required this.icon,
-    this.selectedIcon,
     required this.label,
     required this.index,
   });
 }
 
-/// Reusable bottom navigation bar
+/// Floating pill navigation bar. The selected tab expands to show its label.
 class AppBottomNavBar extends StatelessWidget {
+  /// Space tabs should leave at the bottom so content clears the bar.
+  static double clearance(BuildContext context) =>
+      64 + 8 + _bottomGap(context) + 12;
+
+  static double _bottomGap(BuildContext context) {
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    return inset > 18 ? inset : 18;
+  }
+
   final int currentIndex;
   final List<BottomNavItem> items;
   final ValueChanged<int> onTap;
@@ -33,82 +42,108 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.surfaceDark : Colors.white;
-    final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade100;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: Border(top: BorderSide(color: borderColor, width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, _bottomGap(context)),
+      child: Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.25),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final item in items)
+              // The selected tab keeps its full width, the others may shrink
+              Flexible(
+                flex: item.index == currentIndex ? 0 : 1,
+                child: _NavTab(
+                  item: item,
+                  selected: item.index == currentIndex,
+                  onTap: () => onTap(item.index),
+                ),
+              ),
+          ],
+        ),
       ),
-      child: SafeArea(
-        top: false,
-        child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.spacing6,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: items.map((item) {
-              final isSelected = currentIndex == item.index;
-              final icon = isSelected
-                  ? (item.selectedIcon ?? item.icon)
-                  : item.icon;
+    );
+  }
+}
 
-              return Expanded(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onTap(item.index);
-                    },
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusSmall,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          icon,
-                          size: 28,
-                          color: isSelected
-                              ? AppColors.primary
-                              : (isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade400),
+class _NavTab extends StatelessWidget {
+  final BottomNavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavTab({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.ink : AppColors.onPrimarySoft;
+    return AppTappable(
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: item.label,
+      child: AnimatedContainer(
+        duration: AppConstants.shortAnimation,
+        curve: Curves.easeOut,
+        height: 48,
+        constraints: BoxConstraints(maxWidth: selected ? 200 : 48),
+        padding: EdgeInsets.only(
+          left: selected ? 12 : 4,
+          right: selected ? 16 : 4,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.peach
+              : AppColors.peach.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: AnimatedSize(
+          duration: AppConstants.shortAnimation,
+          curve: Curves.easeOut,
+          child: Row(
+            mainAxisSize: selected ? MainAxisSize.min : MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon(item.icon, color: color, strokeWidth: selected ? 2 : 1.8),
+              if (selected)
+                // Flexible + clip, because the tab is still growing at first
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.clip,
+                        // The bar has a fixed height, so limit large text
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.1),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            color: isSelected
-                                ? AppColors.primary
-                                : (isDark
-                                      ? Colors.grey.shade400
-                                      : Colors.grey.shade400),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+            ],
           ),
         ),
       ),

@@ -7,7 +7,6 @@ import '../../widgets/app_snackbar.dart';
 
 class ForceUpdateController extends BaseController {
   static const String contentId = 'force_update_content';
-  static const String iconId = 'force_update_icon';
   static const String buttonId = 'force_update_button';
 
   final RemoteConfigService _remoteConfigService;
@@ -17,9 +16,6 @@ class ForceUpdateController extends BaseController {
   String _latestVersion = '1.0.0';
   String get latestVersion => _latestVersion;
 
-  bool _showPulse = true;
-  bool get showPulse => _showPulse;
-
   @override
   void onInit() {
     super.onInit();
@@ -27,7 +23,6 @@ class ForceUpdateController extends BaseController {
     trackScreenView('force_update_screen');
 
     _loadVersionInfo();
-    _startPulseAnimation();
   }
 
   void _loadVersionInfo() {
@@ -42,21 +37,13 @@ class ForceUpdateController extends BaseController {
     }
   }
 
-  void _startPulseAnimation() {
-    // Pulse animation will be handled by the widget
-  }
-
-  void togglePulse() {
-    _showPulse = !_showPulse;
-    update([iconId]);
-  }
-
   Future<void> onUpdateTap() async {
     try {
       // Track analytics event
-      trackAnalyticsEvent('force_update_button_tapped', parameters: {
-        'current_version': _latestVersion,
-      });
+      trackAnalyticsEvent(
+        'force_update_button_tapped',
+        parameters: {'current_version': _latestVersion},
+      );
 
       final storeUrl = _remoteConfigService.getStoreUrl();
 
@@ -91,4 +78,3 @@ class ForceUpdateController extends BaseController {
     // Force update screen doesn't need network change handling
   }
 }
-

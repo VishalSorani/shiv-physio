@@ -1,11 +1,12 @@
+import 'package:get/get.dart';
+
 import '../../../data/base_class/base_controller.dart';
 import '../../../data/models/notification.dart' as notification_model;
 import '../../../data/modules/notification_repository.dart';
+import '/screens/doctor_dashboard/doctor_dashboard_controller.dart';
 
 class DoctorNotificationsController extends BaseController {
   static const String contentId = 'doctor_notifications_content';
-  static const String listId = 'doctor_notifications_list';
-  static const String emptyStateId = 'doctor_notifications_empty_state';
 
   final NotificationRepository _notificationRepository;
 
@@ -15,7 +16,8 @@ class DoctorNotificationsController extends BaseController {
   List<notification_model.Notification> _notifications = [];
   List<notification_model.Notification> get notifications => _notifications;
 
-  bool get isEmpty => _notifications.isEmpty && !isLoading;
+  bool _isFirstLoad = true;
+  bool get isFirstLoad => _isFirstLoad;
 
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
 
@@ -26,29 +28,31 @@ class DoctorNotificationsController extends BaseController {
   }
 
   Future<void> loadNotifications() async {
-    await handleAsyncOperation(() async {
-      _notifications = await _notificationRepository.getUserNotifications();
-      update([listId, emptyStateId]);
-    }, showLoadingIndicator: false);
+    try {
+      await handleAsyncOperation(() async {
+        _notifications = await _notificationRepository.getUserNotifications();
+      }, showLoading: false);
+    } catch (_) {
+      // Already reported by handleAsyncOperation
+    }
+    _isFirstLoad = false;
+    if (!isClosed) update([contentId]);
   }
 
   Future<void> refreshNotifications() async {
     await loadNotifications();
   }
 
-  Future<void> markAsRead(notification_model.Notification notification) async {
-    if (notification.isRead) return;
-
-    await handleAsyncOperation(() async {
+  Future<void> _markAsRead(notification_model.Notification notification) async {
+    try {
       await _notificationRepository.markNotificationAsRead(notification.id);
-
-      // Update local state
-      final index = _notifications.indexWhere((n) => n.id == notification.id);
-      if (index != -1) {
-        _notifications[index] = notification.copyWith(readAt: DateTime.now());
-        update([listId]);
-      }
-    });
+    } catch (_) {
+      return; // Logged by the repository; it simply stays unread
+    }
+    final index = _notifications.indexWhere((n) => n.id == notification.id);
+    if (index == -1 || isClosed) return;
+    _notifications[index] = notification.copyWith(readAt: DateTime.now());
+    update([contentId]);
   }
 
   Future<void> markAllAsRead() async {
@@ -63,30 +67,20 @@ class DoctorNotificationsController extends BaseController {
         return n;
       }).toList();
 
-      update([listId]);
+      update([contentId]);
     });
   }
 
+  /// Marks it as read and opens the visits it is about.
   void onNotificationTap(notification_model.Notification notification) {
-    // Mark as read if not already read
-    if (!notification.isRead) {
-      markAsRead(notification);
-    }
-
-    // Handle navigation based on notification type
-    switch (notification.notificationType) {
-      case 'appointment_booked':
-      case 'appointment_approved':
-      case 'appointment_cancelled':
-      case 'appointment_rejected':
-        if (notification.relatedId != null) {
-          // Navigate to appointment details or appointments screen
-          // TODO: Implement navigation
-        }
-        break;
-      default:
-        // No specific action
-        break;
+    // ignore: discarded_futures
+    if (!notification.isRead) _markAsRead(notification);
+    if (notification.notificationType.startsWith('appointment_') &&
+        Get.isRegistered<DoctorDashboardController>()) {
+      Get.back();
+      Get.find<DoctorDashboardController>().onBottomNavTap(
+        DoctorDashboardController.appointmentsTabIndex,
+      );
     }
   }
 

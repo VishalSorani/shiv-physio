@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
-import '../../../data/modules/content_repository.dart';
-import 'content_controller.dart';
+
+import '/data/modules/content_repository.dart';
+import '/screens/doctor_dashboard/content/content_controller.dart';
 
 class ContentManagementBinding extends Bindings {
   @override
@@ -10,4 +11,3 @@ class ContentManagementBinding extends Bindings {
     );
   }
 }
-

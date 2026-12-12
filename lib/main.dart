@@ -1,11 +1,12 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
+import 'package:shiv_physio_app/core/localization/app_language.dart';
 import 'package:shiv_physio_app/core/di/injection.dart'
     as dependenciesInjection;
 import 'package:shiv_physio_app/core/constants/supabase_config.dart';
 import 'package:shiv_physio_app/data/service/firebase_service.dart';
-import 'package:shiv_physio_app/data/service/theme_service.dart';
 import 'package:shiv_physio_app/data/service/push_notification_service.dart';
 import 'package:shiv_physio_app/data/service/storage_service.dart';
 import 'package:shiv_physio_app/data/service/remote_config_service.dart';
@@ -27,6 +28,7 @@ import 'package:shiv_physio_app/screens/user_dashboard/bills/my_bills_screen.dar
 import 'package:shiv_physio_app/screens/user_dashboard/notifications/notifications_binding.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/notifications/notifications_screen.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/profile_setup/profile_setup_screen.dart';
+import 'package:shiv_physio_app/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Push received while the app is open - refresh the visible screens
@@ -120,7 +122,7 @@ Future<void> _handleNotificationTap(Map<String, dynamic> data) async {
   }
 }
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await FirebaseAppService.initialize();
 
@@ -162,32 +164,29 @@ void main() async {
     debugPrint('Push notification initialization failed: $e');
   }
 
-  runApp(const MyApp());
+  final language = await AppLanguage.load(Get.find<StorageService>());
+  runApp(MyApp(language: language));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final AppLanguage language;
+
+  const MyApp({super.key, required this.language});
 
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    final themeService = Get.find<ThemeService>();
     return GetMaterialApp(
       debugShowCheckedModeBanner: false,
       initialRoute: AppPages.initialRoute,
       getPages: AppPages.routes,
-      themeMode: themeService.themeMode,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      // The design is light only
+      themeMode: ThemeMode.light,
+      theme: AppTheme.light,
+      translations: AppTranslations(),
+      locale: language.locale,
+      supportedLocales: [for (final l in AppLanguage.values) l.locale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
     );
   }
 }

@@ -4,6 +4,7 @@ import '../base_class/base_repository.dart';
 import '../models/appointment.dart';
 import '../models/appointment_request.dart';
 import '../models/available_slot.dart';
+import '../models/doctor_availability_window.dart';
 import '../models/user.dart' as model;
 import '../service/storage_service.dart';
 import 'package:get/get.dart';
@@ -346,71 +347,141 @@ class AppointmentsRepository extends BaseRepository {
     }
   }
 
-  /// Get available slots for a specific date
+  /// Every bookable slot from now on, earliest first (UTC times).
   ///
-  /// This method uses the Supabase RPC function `get_available_slots` which:
-  /// 1. Checks doctor_availability_windows table for available time windows
-  /// 2. Checks doctor_time_off table to exclude time off periods
-  /// 3. Checks appointments table to exclude already booked slots (pending/confirmed)
-  /// 4. Generates slots based on slot_minutes from clinic_settings (default: 60 minutes / 1 hour)
-  /// 5. Only returns slots that are available and not conflicting
-  Future<List<AvailableSlot>> getAvailableSlotsForDate(DateTime date) async {
+  /// The `get_available_slots` database function applies the weekly hours, time
+  /// off, existing bookings, slot length, minimum notice and how far ahead the
+  /// clinic accepts bookings.
+  Future<List<AvailableSlot>> getAvailableSlots() async {
     try {
-      logD('Fetching available slots for date: $date');
-
-      // Get doctor ID using Supabase function
       final doctorIdResponse = await _supabase.rpc('get_doctor_id');
       final doctorId = doctorIdResponse?.toString();
-
       if (doctorId == null || doctorId.isEmpty) {
         logW('No doctor ID found');
         return [];
       }
 
-      // Call the get_available_slots RPC function
-      // This RPC automatically:
-      // - Checks doctor_availability_windows for available time windows
-      //   * Only includes windows where is_active = true
-      //   * Matches day_of_week with the selected date
-      //   * Uses start_time and end_time from the availability windows
-      // - Excludes slots that overlap with doctor_time_off
-      // - Excludes slots that conflict with existing appointments (pending/confirmed)
-      // - Generates slots based on slot_minutes (default: 60 minutes / 1 hour)
-      // - Returns slots in UTC (timestamptz) which need to be converted to local time for display
       final response = await _supabase.rpc(
         'get_available_slots',
-        params: {'p_days_ahead': 30, 'p_doctor_id': doctorId},
+        params: {'p_days_ahead': null, 'p_doctor_id': doctorId},
       );
-
-      if (response == null) {
-        logD('No available slots found');
-        return [];
-      }
-
-      // Parse slots and filter for the specific date
-      final allSlots = (response as List)
-          .map((json) => AvailableSlot.fromJson(json))
-          .toList();
-
-      // Filter slots for the selected date (convert to local time for comparison)
-      final selectedDate = DateTime(date.year, date.month, date.day);
-      final filteredSlots = allSlots.where((slot) {
-        // Convert UTC slot time to local time for date comparison
-        final slotLocal = slot.slotStartAt.toLocal();
-        final slotDate = DateTime(
-          slotLocal.year,
-          slotLocal.month,
-          slotLocal.day,
-        );
-        return slotDate.year == selectedDate.year &&
-            slotDate.month == selectedDate.month &&
-            slotDate.day == selectedDate.day;
-      }).toList();
-
-      logI('Fetched ${filteredSlots.length} available slots for date');
-      return filteredSlots;
+      final slots =
+          (response as List? ?? [])
+              .map((json) => AvailableSlot.fromJson(json))
+              .toList()
+            ..sort((a, b) => a.slotStartAt.compareTo(b.slotStartAt));
+      logI('Fetched ${slots.length} available slots');
+      return slots;
     } catch (e) {
       logE('Error fetching available slots', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// The doctor's open hours, for showing clinic timings to patients.
+  Future<List<DoctorAvailabilityWindow>> getClinicHours(String doctorId) async {
+    try {
+      final response = await _supabase
+          .from('doctor_availability_windows')
+          .select()
+          .eq('doctor_id', doctorId)
+          .eq('is_active', true)
+          .order('day_of_week')
+          .order('start_time');
+      return response.map(DoctorAvailabilityWindow.fromJson).toList();
+    } catch (e) {
+      logE('Error fetching clinic hours', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// The doctor's appointments that start in [from, to), earliest first.
+  Future<List<AppointmentRequest>> getDoctorSchedule({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) {
+        logW('No doctor ID found in storage');
+        return [];
+      }
+      final response = await _supabase
+          .from('appointments')
+          .select('*, patient:patient_id (*)')
+          .eq('doctor_id', doctorId)
+          .gte('start_at', from.toUtc().toIso8601String())
+          .lt('start_at', to.toUtc().toIso8601String())
+          .order('start_at', ascending: true);
+      return response.map(AppointmentRequest.fromJson).toList();
+    } catch (e) {
+      logE('Error fetching doctor schedule', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Book a confirmed visit for a patient, done by the doctor.
+  Future<void> bookForPatient({
+    required model.User patient,
+    required AvailableSlot slot,
+    required String visitType,
+    String? note,
+  }) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) throw Exception('No doctor ID found in storage');
+
+      final response = await _supabase
+          .from('appointments')
+          .insert({
+            'patient_id': patient.id,
+            'doctor_id': doctorId,
+            'start_at': slot.slotStartAt.toUtc().toIso8601String(),
+            'end_at': slot.slotEndAt.toUtc().toIso8601String(),
+            'status': AppointmentStatus.confirmed.toDb(),
+            'booked_for': 'self',
+            'reason': visitType,
+            'patient_note': note,
+          })
+          .select()
+          .single();
+
+      // Failures are logged inside; they never undo the booking.
+      await _notificationRepository?.sendAppointmentApprovedNotification(
+        appointment: Appointment.fromJson(response),
+        patient: patient,
+      );
+    } catch (e) {
+      logE('Error booking for patient', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Close a visit. [note] is shown to the patient in their treatment history.
+  Future<void> completeAppointment(String appointmentId, {String? note}) =>
+      _setOutcome(appointmentId, {
+        'status': AppointmentStatus.completed.toDb(),
+        'doctor_note': note,
+      });
+
+  Future<void> markNoShow(String appointmentId) =>
+      _setOutcome(appointmentId, {'status': AppointmentStatus.noShow.toDb()});
+
+  Future<void> _setOutcome(
+    String appointmentId,
+    Map<String, dynamic> values,
+  ) async {
+    try {
+      final doctorId = _getDoctorId();
+      if (doctorId == null) throw Exception('No doctor ID found in storage');
+      await _supabase
+          .from('appointments')
+          .update(values)
+          .eq('id', appointmentId)
+          .eq('doctor_id', doctorId);
+      logI('Appointment $appointmentId set to ${values['status']}');
+    } catch (e) {
+      logE('Error updating appointment', error: e);
       handleRepositoryError(e);
     }
   }
@@ -487,34 +558,19 @@ class AppointmentsRepository extends BaseRepository {
     }
   }
 
-  /// Get next upcoming appointment for patient
+  /// Next visit of the signed-in patient: the earliest pending or confirmed
+  /// appointment that has not started yet.
   Future<Appointment?> getNextAppointment() async {
-    try {
-      final appointments = await getPatientAppointments(
-        statusFilter: AppointmentStatus.confirmed,
-        limit: 1,
-      );
-
-      if (appointments.isEmpty) {
-        return null;
-      }
-
-      final now = DateTime.now();
-      final upcoming = appointments
-          .where((apt) => apt.startAt.isAfter(now))
-          .toList();
-
-      if (upcoming.isEmpty) {
-        return null;
-      }
-
-      // Return the earliest upcoming appointment
-      upcoming.sort((a, b) => a.startAt.compareTo(b.startAt));
-      return upcoming.first;
-    } catch (e) {
-      logE('Error fetching next appointment', error: e);
-      return null;
+    final now = DateTime.now();
+    final appointments = await getPatientAppointments();
+    // The list is already ordered by start time.
+    for (final a in appointments) {
+      final isOpen =
+          a.status == AppointmentStatus.confirmed ||
+          a.status == AppointmentStatus.pending;
+      if (isOpen && a.startAt.isAfter(now)) return a;
     }
+    return null;
   }
 
   /// Cancel an appointment

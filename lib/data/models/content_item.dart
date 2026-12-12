@@ -16,6 +16,7 @@ class ContentItem {
   final int? duration; // Duration in seconds (for videos)
   final int fileSize; // File size in bytes
   final String? fileFormat; // e.g., "MP4", "JPG", "PNG"
+  final bool isPublished; // false = draft, hidden from patients
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -30,6 +31,7 @@ class ContentItem {
     this.duration,
     required this.fileSize,
     this.fileFormat,
+    this.isPublished = true,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -66,6 +68,7 @@ class ContentItem {
           null, // Not in schema, can be extracted from video metadata later
       fileSize: 0, // Not in schema
       fileFormat: fileFormat,
+      isPublished: json['is_published'] != false,
       createdAt: _parseDateTime(json['created_at']) ?? now,
       updatedAt:
           _parseDateTime(json['updated_at']) ??
@@ -114,7 +117,7 @@ class ContentItem {
       // Store video URLs in video_url, image URLs in storage_path
       'video_url': type == ContentType.video ? fileUrl : null,
       'storage_path': type == ContentType.image ? fileUrl : null,
-      'is_published': true, // Default to published
+      'is_published': isPublished,
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -152,7 +155,7 @@ class ContentItem {
     if (duration == null) return null;
     final minutes = duration! ~/ 60;
     final seconds = duration! % 60;
-    return '${minutes}:${seconds.toString().padLeft(2, '0')}';
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
   /// Get formatted file size
@@ -210,6 +213,7 @@ class ContentItem {
     int? duration,
     int? fileSize,
     String? fileFormat,
+    bool? isPublished,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -224,6 +228,7 @@ class ContentItem {
       duration: duration ?? this.duration,
       fileSize: fileSize ?? this.fileSize,
       fileFormat: fileFormat ?? this.fileFormat,
+      isPublished: isPublished ?? this.isPublished,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

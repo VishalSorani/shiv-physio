@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+import '/core/localization/notification_text.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -189,14 +191,16 @@ class NotificationRepository extends BaseRepository {
       // Send to doctor
       final doctorId = await getDoctorId() ?? appointment.doctorId;
       {
-        final patientName = patient.fullName ?? 'A patient';
-        final formattedDate = _formatDateTime(appointment.startAt);
+        final patientName = patient.fullName ?? _word('Patient');
+        final when = _when(appointment);
 
         await sendNotificationToUser(
           userId: doctorId,
-          title: 'New Appointment Request',
-          message:
-              '$patientName has requested an appointment on $formattedDate',
+          title: NotificationText.outgoing('New Appointment Request'),
+          message: NotificationText.outgoing(NotificationText.booked, {
+            'name': patientName,
+            ...when,
+          }),
           notificationType: 'appointment_booked',
           relatedId: appointment.id,
           data: {
@@ -209,13 +213,12 @@ class NotificationRepository extends BaseRepository {
 
       // Send to patient
       {
-        final formattedDate = _formatDateTime(appointment.startAt);
+        final when = _when(appointment);
 
         await sendNotificationToUser(
           userId: appointment.patientId,
-          title: 'Appointment Requested',
-          message:
-              'Your appointment request for $formattedDate has been submitted',
+          title: NotificationText.outgoing('Appointment Requested'),
+          message: NotificationText.outgoing(NotificationText.requested, when),
           notificationType: 'appointment_booked',
           relatedId: appointment.id,
           data: {
@@ -239,29 +242,17 @@ class NotificationRepository extends BaseRepository {
     try {
       final isDoctor = cancelledBy.isDoctor;
       final cancelledByName =
-          cancelledBy.fullName ?? (isDoctor ? 'Doctor' : 'Patient');
+          cancelledBy.fullName ?? _word(isDoctor ? 'Doctor' : 'Patient');
 
-      // Determine who to notify
-      String title;
-      String message;
-
-      if (isDoctor) {
-        // Doctor cancelled - notify patient
-        title = 'Appointment Cancelled';
-        message =
-            'Your appointment on ${_formatDateTime(appointment.startAt)} has been cancelled by $cancelledByName';
-        if (reason != null && reason.isNotEmpty) {
-          message += '. Reason: $reason';
-        }
-      } else {
-        // Patient cancelled - notify doctor
-        title = 'Appointment Cancelled';
-        message =
-            '$cancelledByName has cancelled the appointment on ${_formatDateTime(appointment.startAt)}';
-        if (reason != null && reason.isNotEmpty) {
-          message += '. Reason: $reason';
-        }
-      }
+      // The other person is told
+      final title = NotificationText.outgoing('Appointment Cancelled');
+      final message = _withReason(
+        isDoctor
+            ? NotificationText.cancelledByDoctor
+            : NotificationText.cancelledByPatient,
+        {'name': cancelledByName, ..._when(appointment)},
+        reason,
+      );
 
       {
         final targetUserId = isDoctor
@@ -293,12 +284,13 @@ class NotificationRepository extends BaseRepository {
   }) async {
     try {
       {
-        final formattedDate = _formatDateTime(appointment.startAt);
-
         await sendNotificationToUser(
           userId: appointment.patientId,
-          title: 'Appointment Confirmed',
-          message: 'Your appointment on $formattedDate has been confirmed',
+          title: NotificationText.outgoing('Appointment Confirmed'),
+          message: NotificationText.outgoing(
+            NotificationText.confirmed,
+            _when(appointment),
+          ),
           notificationType: 'appointment_approved',
           relatedId: appointment.id,
           data: {
@@ -321,16 +313,15 @@ class NotificationRepository extends BaseRepository {
   }) async {
     try {
       {
-        final formattedDate = _formatDateTime(appointment.startAt);
-        var message =
-            'Your appointment request for $formattedDate has been declined';
-        if (reason != null && reason.isNotEmpty) {
-          message += '. Reason: $reason';
-        }
+        final message = _withReason(
+          NotificationText.declined,
+          _when(appointment),
+          reason,
+        );
 
         await sendNotificationToUser(
           userId: appointment.patientId,
-          title: 'Appointment Declined',
+          title: NotificationText.outgoing('Appointment Declined'),
           message: message,
           notificationType: 'appointment_rejected',
           relatedId: appointment.id,
@@ -346,12 +337,25 @@ class NotificationRepository extends BaseRepository {
     }
   }
 
-  /// Format DateTime for notification messages
-  String _formatDateTime(DateTime dateTime) {
-    final localTime = dateTime.toLocal();
-    final dateStr = '${localTime.day}/${localTime.month}/${localTime.year}';
-    final timeStr =
-        '${localTime.hour.toString().padLeft(2, '0')}:${localTime.minute.toString().padLeft(2, '0')}';
-    return '$dateStr at $timeStr';
+  String _word(String text) => NotificationText.outgoing(text);
+
+  /// Date and time of a visit for the message.
+  Map<String, String> _when(Appointment appointment) {
+    final start = appointment.startAt.toLocal();
+    return {
+      'date': DateFormat('d/M/y', 'en').format(start),
+      'time': DateFormat('h:mm a', 'en').format(start),
+    };
   }
+
+  String _withReason(
+    String template,
+    Map<String, String> params,
+    String? reason,
+  ) => reason == null || reason.isEmpty
+      ? NotificationText.outgoing(template, params)
+      : NotificationText.outgoing(template + NotificationText.reason, {
+          ...params,
+          'reason': _word(reason),
+        });
 }

@@ -65,8 +65,7 @@ abstract class BaseScreenView<T extends BaseController> extends GetView<T> {
             );
           }
           return BaseScreen(
-            isLoading: controller.isLoading,
-            showLoading: controller.showLoading,
+            isLoading: controller.showsLoadingOverlay,
             child: buildView(context),
           );
         },

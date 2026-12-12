@@ -7,12 +7,13 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
-import '../../data/models/bill.dart';
-import '../../data/modules/bills_repository.dart';
-import '../../widgets/app_snackbar.dart';
-import '../doctor_dashboard/bill_report/bill_report_theme.dart';
+import '/data/models/bill.dart';
+import '/data/modules/bills_repository.dart';
+import '/utils/formatters.dart';
+import '/widgets/app_kit.dart';
+import '/widgets/app_snackbar.dart';
 
-/// Shows a saved bill PDF with Download / Share / Print (doctor and patient).
+/// One bill: summary, share, download and the PDF itself (doctor + patient).
 class BillViewerScreen extends StatefulWidget {
   final Bill bill;
 
@@ -23,142 +24,247 @@ class BillViewerScreen extends StatefulWidget {
 }
 
 class _BillViewerScreenState extends State<BillViewerScreen> {
-  late Future<Uint8List> _pdf;
-  bool _saving = false;
+  Future<Uint8List>? _pdf;
+  _BillAction? _busy;
 
-  @override
-  void initState() {
-    super.initState();
-    _pdf = _load();
+  Bill get _bill => widget.bill;
+
+  /// The PDF is downloaded once, the first time it is needed.
+  Future<Uint8List> _load() async {
+    final pending = _pdf ??= Get.find<BillsRepository>().downloadBillPdf(_bill);
+    try {
+      return await pending;
+    } catch (_) {
+      _pdf = null;
+      rethrow;
+    }
   }
 
-  Future<Uint8List> _load() =>
-      Get.find<BillsRepository>().downloadBillPdf(widget.bill);
-
-  Future<void> _download() async {
-    if (_saving) return;
-    setState(() => _saving = true);
+  Future<void> _run(_BillAction action) async {
+    if (_busy != null) return;
+    setState(() => _busy = action);
     try {
-      final bytes = await _pdf;
-      final savedPath = await saveBillPdfToDevice(bytes, widget.bill.fileName);
-      if (savedPath != null) {
-        AppSnackBar.success(
-          title: 'Downloaded',
-          message: 'Saved to Downloads/${savedPath.split('/').last}',
-        );
+      final bytes = await _load();
+      switch (action) {
+        case _BillAction.view:
+          Get.to(() => _BillPdfScreen(bytes: bytes, fileName: _bill.fileName));
+        case _BillAction.share:
+          await Printing.sharePdf(bytes: bytes, filename: _bill.fileName);
+        case _BillAction.download:
+          final path = await saveBillPdfToDevice(bytes, _bill.fileName);
+          if (path != null) {
+            AppSnackBar.success(
+              title: 'Downloaded'.tr,
+              message: 'Saved to Downloads/@last'.trParams({
+                'last': path.split('/').last,
+              }),
+            );
+          }
       }
     } catch (_) {
-      AppSnackBar.error(title: 'Error', message: 'Could not download the bill');
+      AppSnackBar.error(
+        title: 'Could not load the bill'.tr,
+        message: 'Check your internet connection and try again.'.tr,
+      );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bill = widget.bill;
-    final amount = NumberFormat('#,##,##0', 'en_IN').format(bill.totalAmount);
-
     return Scaffold(
-      backgroundColor: BillReportTheme.bg,
-      appBar: AppBar(
-        backgroundColor: BillReportTheme.navy,
-        foregroundColor: Colors.white,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: AppPageHeader(title: 'Bill'.tr),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        children: [
+          _Details(bill: _bill),
+          const SizedBox(height: 14),
+          _Amounts(bill: _bill),
+          const SizedBox(height: 14),
+          AppButton(
+            'View full bill'.tr,
+            style: AppButtonStyle.tint,
+            icon: AppIcons.document,
+            isLoading: _busy == _BillAction.view,
+            onPressed: () => _run(_BillAction.view),
+          ),
+        ],
+      ),
+      bottomNavigationBar: AppBottomBar(
+        child: Row(
           children: [
-            const Text(
-              'Physiotherapy Bill',
-              style: TextStyle(
-                fontFamily: BillReportTheme.serif,
-                fontSize: 19,
-                color: Colors.white,
+            Expanded(
+              child: AppButton(
+                'Share'.tr,
+                style: AppButtonStyle.outline,
+                icon: AppIcons.share,
+                isLoading: _busy == _BillAction.share,
+                onPressed: () => _run(_BillAction.share),
               ),
             ),
-            Text(
-              'Rs. $amount/- · ${bill.totalSessions} sessions',
-              style: const TextStyle(
-                fontFamily: BillReportTheme.sans,
-                fontSize: 12,
-                color: BillReportTheme.grd,
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppButton(
+                'Download'.tr,
+                icon: AppIcons.download,
+                isLoading: _busy == _BillAction.download,
+                onPressed: () => _run(_BillAction.download),
               ),
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Download',
-            onPressed: _saving ? null : _download,
-            icon: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+      ),
+    );
+  }
+}
+
+enum _BillAction { view, share, download }
+
+class _Details extends StatelessWidget {
+  final Bill bill;
+
+  const _Details({required this.bill});
+
+  @override
+  Widget build(BuildContext context) {
+    final report = bill.reportData;
+    final clinic = report?.clinicName.trim() ?? '';
+    final address = report?.clinicAddr.trim() ?? '';
+    final cells = [
+      ('Billed to'.tr, bill.patientName),
+      ('Date'.tr, DateFormat('d MMM y').format(bill.createdAt.toLocal())),
+      if (bill.periodLabel.isNotEmpty) ('Treatment'.tr, bill.periodLabel),
+      if (report != null && report.doctorName.isNotEmpty)
+        ('Doctor'.tr, formatDoctorName(report.doctorName)),
+    ];
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            clinic.isEmpty ? 'Shiv Physiotherapy Clinic'.tr : clinic,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+            ),
+          ),
+          if (address.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              address,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+          ],
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final (label, value) in cells)
+                  SizedBox(
+                    width: (constraints.maxWidth - 10) / 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        Text(
+                          value,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ],
                     ),
-                  )
-                : const Icon(Icons.download),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
-      body: FutureBuilder<Uint8List>(
-        future: _pdf,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.cloud_off,
-                      size: 44,
-                      color: BillReportTheme.mute,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Could not load the bill.\nCheck your internet connection.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: BillReportTheme.sans,
-                        color: BillReportTheme.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => setState(() => _pdf = _load()),
-                      child: const Text('Try again'),
-                    ),
-                  ],
+    );
+  }
+}
+
+class _Amounts extends StatelessWidget {
+  final Bill bill;
+
+  const _Amounts({required this.bill});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        children: [
+          AppKeyValueRow(
+            'Treatment at'.tr,
+            bill.isHomeTreatment ? 'At home'.tr : 'Clinic'.tr,
+          ),
+          AppKeyValueRow('Sessions'.tr, '${bill.totalSessions}'),
+          AppKeyValueRow(
+            'Price per session'.tr,
+            formatRupees(bill.pricePerSession),
+          ),
+          const Divider(height: 20, color: AppColors.border),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Total'.tr,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
-            );
-          }
-          if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: BillReportTheme.navy),
-            );
-          }
-          final bytes = snapshot.data!;
-          return PdfPreview(
-            build: (_) async => bytes,
-            pdfFileName: bill.fileName,
-            canChangePageFormat: false,
-            canChangeOrientation: false,
-            canDebug: false,
-            allowPrinting: true,
-            allowSharing: true,
-            maxPageWidth: 700,
-            actionBarTheme: const PdfActionBarTheme(
-              backgroundColor: BillReportTheme.navy,
-              iconColor: Colors.white,
-            ),
-          );
-        },
+              Text(
+                formatRupees(bill.totalAmount),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BillPdfScreen extends StatelessWidget {
+  final Uint8List bytes;
+  final String fileName;
+
+  const _BillPdfScreen({required this.bytes, required this.fileName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppPageHeader(title: 'Full bill'.tr),
+      body: PdfPreview(
+        build: (_) async => bytes,
+        pdfFileName: fileName,
+        canChangePageFormat: false,
+        canChangeOrientation: false,
+        canDebug: false,
+        maxPageWidth: 700,
+        actionBarTheme: const PdfActionBarTheme(
+          backgroundColor: AppColors.primary,
+          iconColor: Colors.white,
+        ),
       ),
     );
   }

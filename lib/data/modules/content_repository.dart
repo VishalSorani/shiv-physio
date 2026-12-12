@@ -23,6 +23,7 @@ class ContentRepository extends BaseRepository {
   }
 
   /// Get all content items for the doctor
+  /// Includes drafts; patients only get published posts.
   Future<List<ContentItem>> getContentItems({
     ContentCategory? categoryFilter,
   }) async {
@@ -39,7 +40,6 @@ class ContentRepository extends BaseRepository {
           .from('content')
           .select('*')
           .eq('uploaded_by', doctorId)
-          .eq('is_published', true)
           .order('created_at', ascending: false);
 
       // Apply category filter if provided
@@ -127,32 +127,6 @@ class ContentRepository extends BaseRepository {
     }
   }
 
-  /// Get total count of content items
-  Future<int> getContentCount({ContentCategory? categoryFilter}) async {
-    try {
-      final doctorId = _getDoctorId();
-      if (doctorId == null) {
-        return 0;
-      }
-
-      dynamic query = _supabase
-          .from('content')
-          .select('id')
-          .eq('uploaded_by', doctorId);
-
-      // Apply category filter if provided
-      if (categoryFilter != null && categoryFilter != ContentCategory.all) {
-        query = query.eq('category', categoryFilter.toDb());
-      }
-
-      final response = await query;
-      return (response as List).length;
-    } catch (e) {
-      logE('Error getting content count', error: e);
-      return 0;
-    }
-  }
-
   /// Upload file to Firebase Storage
   Future<String> uploadFileToStorage({
     required String filePath,
@@ -204,6 +178,7 @@ class ContentRepository extends BaseRepository {
     String? description,
     required String fileUrl, // URL after uploading to storage
     String? thumbnailUrl,
+    bool isPublished = true,
   }) async {
     try {
       final doctorId = _getDoctorId();
@@ -220,7 +195,7 @@ class ContentRepository extends BaseRepository {
         'description': description,
         'category': category.toDb(),
         'type': type.toDb(), // Store type explicitly
-        'is_published': true,
+        'is_published': isPublished,
       };
 
       // Note: fileUrl and thumbnailUrl should be provided after uploading to storage
@@ -295,6 +270,7 @@ class ContentRepository extends BaseRepository {
         'category': content.category.toDb(),
         'type': content.type.toDb(), // Store type explicitly
         'thumbnail_url': content.thumbnailUrl,
+        'is_published': content.isPublished,
       };
 
       // Set video_url for videos, storage_path for images

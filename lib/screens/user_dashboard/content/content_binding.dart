@@ -1,15 +1,17 @@
 import 'package:get/get.dart';
-import 'package:shiv_physio_app/data/modules/content_repository.dart';
-import 'content_controller.dart';
+
+import '/data/modules/content_repository.dart';
+import '/data/service/storage_service.dart';
+import '/screens/user_dashboard/content/content_controller.dart';
 
 class ContentBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<ContentController>(
-      () => ContentController(
+    Get.put<ContentController>(
+      ContentController(
         Get.find<ContentRepository>(),
+        Get.find<StorageService>(),
       ),
     );
   }
 }
-

@@ -1,3 +1,7 @@
+import 'package:get/get.dart';
+import '/data/models/appointment.dart';
+import '/screens/user_dashboard/book_appointment/book_appointment_screen.dart';
+import '/widgets/app_icon.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/base_class/base_controller.dart';
@@ -22,41 +26,28 @@ class UserDashboardController extends BaseController {
   // Tab indices
   static const int homeTabIndex = 0;
   static const int appointmentsTabIndex = 1;
-  static const int galleryTabIndex = 2;
-  static const int profileTabIndex = 3;
-  static const int settingsTabIndex = 4;
+  static const int feedTabIndex = 2;
+  static const int exercisesTabIndex = 3;
+  static const int profileTabIndex = 4;
 
   // Bottom nav items
-  static const List<BottomNavItem> bottomNavItems = [
+  static List<BottomNavItem> get bottomNavItems => [
+    BottomNavItem(icon: AppIcons.home, label: 'Home'.tr, index: homeTabIndex),
     BottomNavItem(
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home,
-      label: 'Home',
-      index: homeTabIndex,
-    ),
-    BottomNavItem(
-      icon: Icons.calendar_month_outlined,
-      selectedIcon: Icons.calendar_month,
-      label: 'Schedule',
+      icon: AppIcons.calendar,
+      label: 'Bookings'.tr,
       index: appointmentsTabIndex,
     ),
+    BottomNavItem(icon: AppIcons.feed, label: 'Feed'.tr, index: feedTabIndex),
     BottomNavItem(
-      icon: Icons.chat_bubble_outline,
-      selectedIcon: Icons.chat_bubble,
-      label: 'Messages',
-      index: galleryTabIndex,
+      icon: AppIcons.pulse,
+      label: 'Exercises'.tr,
+      index: exercisesTabIndex,
     ),
     BottomNavItem(
-      icon: Icons.person_outline,
-      selectedIcon: Icons.person,
-      label: 'Profile',
+      icon: AppIcons.person,
+      label: 'Profile'.tr,
       index: profileTabIndex,
-    ),
-    BottomNavItem(
-      icon: Icons.settings_outlined,
-      selectedIcon: Icons.settings,
-      label: 'Settings',
-      index: settingsTabIndex,
     ),
   ];
 
@@ -126,11 +117,18 @@ class UserDashboardController extends BaseController {
   void onBottomNavTap(int index) {
     if (_currentTabIndex == index) return;
 
-    // Just switch tabs. Do NOT auto-navigate to chat conversation.
-    // Chat conversation should open only on explicit user action
-    // (e.g., tapping a conversation in the list, or tapping "Chat" button).
     _currentTabIndex = index;
     update([bottomNavId, contentId]);
+  }
+
+  /// Open the booking flow, unless the clinic does not serve the user's city.
+  /// Pass [reschedule] to move an existing visit to a new time.
+  void openBooking(BuildContext context, {Appointment? reschedule}) {
+    if (!canBookAppointment(context)) return;
+    navigationService.navigateToRoute(
+      BookAppointmentScreen.bookAppointmentScreen,
+      arguments: reschedule,
+    );
   }
 
   @override

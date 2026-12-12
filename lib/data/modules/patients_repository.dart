@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../base_class/base_repository.dart';
 import '../models/patient_display.dart';
 import '../models/appointment.dart';
+import '../models/enums.dart';
 import '../models/treatment_plan.dart';
 import '../models/treatment_plan_attachment.dart';
 import '../models/user.dart' as app_models;
@@ -29,12 +30,13 @@ class PatientsRepository extends BaseRepository {
     return user?.id;
   }
 
-  /// Get all patients (non-doctor users) with pagination
-  /// Returns list of PatientDisplay models with appointment information
+  /// One page of patients, by name, with their visits and active plan.
+  /// [searchQuery] matches the name or phone number.
   Future<List<PatientDisplay>> getPatients({
     int page = 1,
     int limit = 10,
     String? searchQuery,
+    PatientFilter filter = PatientFilter.all,
   }) async {
     try {
       final doctorId = _getDoctorId();
@@ -43,154 +45,129 @@ class PatientsRepository extends BaseRepository {
         return [];
       }
 
-      logD('Fetching all patients, page: $page, limit: $limit');
-
-      // Get all non-doctor users
-      dynamic patientsQuery = _supabase
-          .from('users')
-          .select('*')
-          .eq('is_doctor', false);
-
-      // Apply search filter if provided
-      if (searchQuery != null && searchQuery.isNotEmpty) {
-        patientsQuery = patientsQuery.or(
-          'full_name.ilike.%$searchQuery%,id.ilike.%$searchQuery%',
-        );
-      }
-
-      // Order by full_name
-      patientsQuery = patientsQuery.order('full_name', ascending: true);
-
-      // Apply pagination
+      final planIds = await _activePlanPatientIds(filter);
       final from = (page - 1) * limit;
-      final to = from + limit - 1;
-      patientsQuery = patientsQuery.range(from, to);
+      final rows = await _patientQuery(
+        _supabase.from('users').select(),
+        searchQuery: searchQuery,
+        filter: filter,
+        activePlanIds: planIds,
+      )
+          .order('full_name', ascending: true)
+          .order('id')
+          .range(from, from + limit - 1);
+      final patients = rows.map(app_models.User.fromJson).toList();
+      if (patients.isEmpty) return [];
 
-      final patientsResponse = await patientsQuery;
+      // Visits and plans of the whole page in one request each
+      final ids = patients.map((p) => p.id).toList();
+      final (visitRows, planRows) = await (
+        _supabase
+            .from('appointments')
+            .select()
+            .eq('doctor_id', doctorId)
+            .inFilter('patient_id', ids)
+            .inFilter('status', ['pending', 'confirmed', 'completed'])
+            .order('start_at', ascending: false),
+        _supabase
+            .from('treatment_plans')
+            .select()
+            .eq('doctor_id', doctorId)
+            .eq('status', 'active')
+            .inFilter('patient_id', ids)
+            .order('created_at', ascending: false),
+      ).wait;
 
-      if (patientsResponse.isEmpty) {
-        logD('No patients found');
-        return [];
+      final now = DateTime.now();
+      final next = <String, Appointment>{};
+      final last = <String, Appointment>{};
+      for (final visit in visitRows.map(Appointment.fromJson)) {
+        if (visit.status == AppointmentStatus.completed) {
+          last.putIfAbsent(visit.patientId, () => visit);
+        } else if (visit.startAt.isAfter(now)) {
+          next[visit.patientId] = visit; // Newest first, so the soonest wins
+        }
       }
-
-      // For each patient, get their appointments
-      final patients = <PatientDisplay>[];
-      for (final patientJson in patientsResponse as List) {
-        final patient = app_models.User.fromJson(patientJson);
-        final patientId = patient.id;
-
-        // Get next appointment (upcoming confirmed or pending)
-        final nextAppointmentResponse = await _supabase
-            .from('appointments')
-            .select('*')
-            .eq('doctor_id', doctorId)
-            .eq('patient_id', patientId)
-            .or('status.eq.pending,status.eq.confirmed')
-            .gte('start_at', DateTime.now().toIso8601String())
-            .order('start_at', ascending: true)
-            .limit(1)
-            .maybeSingle();
-
-        Appointment? nextAppointment;
-        if (nextAppointmentResponse != null) {
-          nextAppointment = Appointment.fromJson(nextAppointmentResponse);
-        }
-
-        // Get last appointment (completed or cancelled)
-        final lastAppointmentResponse = await _supabase
-            .from('appointments')
-            .select('*')
-            .eq('doctor_id', doctorId)
-            .eq('patient_id', patientId)
-            .or('status.eq.completed,status.eq.cancelled')
-            .order('start_at', ascending: false)
-            .limit(1)
-            .maybeSingle();
-
-        Appointment? lastAppointment;
-        if (lastAppointmentResponse != null) {
-          lastAppointment = Appointment.fromJson(lastAppointmentResponse);
-        }
-
-        // Get primary condition from most recent appointment's patient note
-        String? condition;
-        if (nextAppointment?.patientNote != null) {
-          condition = _extractCondition(nextAppointment!.patientNote!);
-        } else if (lastAppointment?.patientNote != null) {
-          condition = _extractCondition(lastAppointment!.patientNote!);
-        }
-
-        // Determine status
-        String? status;
-        if (nextAppointment != null) {
-          if (nextAppointment.status.toString().contains('pending')) {
-            status = 'pending_review';
-          } else {
-            status = 'active';
-          }
-        } else if (lastAppointment != null) {
-          status = 'completed';
-        }
-
-        // Calculate progress (mock for now - can be enhanced with actual treatment plan data)
-        int? progressPercentage;
-        if (status == 'active') {
-          // Mock progress calculation - can be replaced with actual treatment plan progress
-          progressPercentage =
-              60 + (patient.id.hashCode % 40); // Random between 60-100
-        } else if (status == 'pending_review') {
-          progressPercentage =
-              40 + (patient.id.hashCode % 20); // Random between 40-60
-        }
-
-        patients.add(
-          PatientDisplay(
-            patient: patient,
-            nextAppointment: nextAppointment,
-            lastAppointment: lastAppointment,
-            condition: condition,
-            progressPercentage: progressPercentage,
-            status: status,
-          ),
-        );
+      final plans = <String, TreatmentPlan>{};
+      for (final plan in planRows.map(TreatmentPlan.fromJson)) {
+        plans.putIfAbsent(plan.patientId, () => plan);
       }
 
       logI('Fetched ${patients.length} patients');
-      return patients;
+      return [
+        for (final patient in patients)
+          PatientDisplay(
+            patient: patient,
+            nextAppointment: next[patient.id],
+            lastAppointment: last[patient.id],
+            activePlan: plans[patient.id],
+          ),
+      ];
     } catch (e) {
       logE('Error fetching patients', error: e);
       handleRepositoryError(e);
     }
   }
 
-  /// Get total count of patients (for pagination)
-  Future<int> getPatientsCount({String? searchQuery}) async {
+  /// How many patients match.
+  Future<int> getPatientsCount({
+    String? searchQuery,
+    PatientFilter filter = PatientFilter.all,
+  }) async {
     try {
-      final doctorId = _getDoctorId();
-      if (doctorId == null) {
-        return 0;
-      }
-
-      // Get count of all non-doctor users
-      dynamic countQuery = _supabase
-          .from('users')
-          .select('id')
-          .eq('is_doctor', false);
-
-      // Apply search filter if provided
-      if (searchQuery != null && searchQuery.isNotEmpty) {
-        countQuery = countQuery.or(
-          'full_name.ilike.%$searchQuery%,id.ilike.%$searchQuery%',
-        );
-      }
-
-      final response = await countQuery;
-      // Count the results manually since we can't use count option with or()
-      return (response as List).length;
+      final response = await _patientQuery(
+        _supabase.from('users').select('id'),
+        searchQuery: searchQuery,
+        filter: filter,
+        activePlanIds: await _activePlanPatientIds(filter),
+      ).limit(1).count(CountOption.exact);
+      return response.count;
     } catch (e) {
       logE('Error getting patients count', error: e);
-      return 0;
+      handleRepositoryError(e);
     }
+  }
+
+  /// Adds the search and filter to a query on `users`.
+  PostgrestFilterBuilder<PostgrestList> _patientQuery(
+    PostgrestFilterBuilder<PostgrestList> select, {
+    required String? searchQuery,
+    required PatientFilter filter,
+    required List<String> activePlanIds,
+  }) {
+    var query = select.eq('is_doctor', false);
+
+    // These characters have a meaning in the filter syntax
+    final text = (searchQuery ?? '')
+        .replaceAll(RegExp(r'[,()%*"\\]'), ' ')
+        .trim();
+    if (text.isNotEmpty) {
+      query = query.or('full_name.ilike.%$text%,phone.ilike.%$text%');
+    }
+
+    switch (filter) {
+      case PatientFilter.all:
+        return query;
+      case PatientFilter.activePlan:
+        return query.inFilter('id', activePlanIds);
+      case PatientFilter.newPatients:
+        final since = DateTime.now().subtract(
+          const Duration(days: PatientDisplay.newPatientDays),
+        );
+        return query.gte('created_at', since.toUtc().toIso8601String());
+    }
+  }
+
+  /// Patients with an active plan; only looked up for that filter.
+  Future<List<String>> _activePlanPatientIds(PatientFilter filter) async {
+    final doctorId = _getDoctorId();
+    if (filter != PatientFilter.activePlan || doctorId == null) return [];
+    final rows = await _supabase
+        .from('treatment_plans')
+        .select('patient_id')
+        .eq('doctor_id', doctorId)
+        .eq('status', 'active');
+    return {for (final row in rows) row['patient_id'].toString()}.toList();
   }
 
   /// Get patient details by ID
@@ -254,39 +231,6 @@ class PatientsRepository extends BaseRepository {
     }
   }
 
-  /// Extract condition from patient note
-  String? _extractCondition(String note) {
-    // Simple extraction - look for common condition keywords
-    final lowerNote = note.toLowerCase();
-    final conditions = [
-      'acl',
-      'lower back pain',
-      'frozen shoulder',
-      'sciatica',
-      'knee pain',
-      'shoulder pain',
-      'neck pain',
-      'post-op',
-    ];
-
-    for (final condition in conditions) {
-      if (lowerNote.contains(condition)) {
-        // Capitalize first letter of each word
-        return condition
-            .split(' ')
-            .map((word) => word[0].toUpperCase() + word.substring(1))
-            .join(' ');
-      }
-    }
-
-    // If no specific condition found, return first few words of note
-    final words = note.split(' ');
-    if (words.length > 3) {
-      return '${words[0]} ${words[1]} ${words[2]}...';
-    }
-    return note.length > 30 ? '${note.substring(0, 30)}...' : note;
-  }
-
   /// Get all treatment plans for a specific patient
   Future<List<TreatmentPlan>> getPatientTreatmentPlans(String patientId) async {
     try {
@@ -318,6 +262,23 @@ class PatientsRepository extends BaseRepository {
       return treatmentPlans;
     } catch (e) {
       logE('Error fetching treatment plans', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Treatment plans of the signed-in patient, newest first.
+  Future<List<TreatmentPlan>> getMyTreatmentPlans() async {
+    final userId = _storageService.getUser()?.id;
+    if (userId == null) return [];
+    try {
+      final response = await _supabase
+          .from('treatment_plans')
+          .select()
+          .eq('patient_id', userId)
+          .order('created_at', ascending: false);
+      return response.map(TreatmentPlan.fromJson).toList();
+    } catch (e) {
+      logE('Error fetching my treatment plans', error: e);
       handleRepositoryError(e);
     }
   }
@@ -375,7 +336,7 @@ class PatientsRepository extends BaseRepository {
     String? diagnosis,
     List<String>? medicalConditions,
     String? treatmentGoals,
-    String? treatmentPlan,
+    required String treatmentPlan,
     int? durationWeeks,
     int? frequencyPerWeek,
     String? notes,
@@ -390,21 +351,19 @@ class PatientsRepository extends BaseRepository {
 
       logD('Updating treatment plan: $treatmentPlanId');
 
-      final updateData = <String, dynamic>{};
-      if (diagnosis != null) updateData['diagnosis'] = diagnosis;
-      if (medicalConditions != null)
-        updateData['medical_conditions'] = medicalConditions;
-      if (treatmentGoals != null)
-        updateData['treatment_goals'] = treatmentGoals;
-      if (treatmentPlan != null) updateData['treatment_plan'] = treatmentPlan;
-      if (durationWeeks != null) updateData['duration_weeks'] = durationWeeks;
-      if (frequencyPerWeek != null)
-        updateData['frequency_per_week'] = frequencyPerWeek;
-      if (notes != null) updateData['notes'] = notes;
-      if (status != null) updateData['status'] = status;
-      if (attachments != null) {
-        updateData['attachments'] = attachments.map((a) => a.toJson()).toList();
-      }
+      // Empty fields are stored as null, so the doctor can clear them
+      final updateData = <String, dynamic>{
+        'diagnosis': diagnosis,
+        'medical_conditions': medicalConditions,
+        'treatment_goals': treatmentGoals,
+        'treatment_plan': treatmentPlan,
+        'duration_weeks': durationWeeks,
+        'frequency_per_week': frequencyPerWeek,
+        'notes': notes,
+        'status': ?status,
+        if (attachments != null)
+          'attachments': attachments.map((a) => a.toJson()).toList(),
+      };
 
       final response = await _supabase
           .from('treatment_plans')
@@ -419,6 +378,25 @@ class PatientsRepository extends BaseRepository {
       return updatedPlan;
     } catch (e) {
       logE('Error updating treatment plan', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Replace only the files of a treatment plan.
+  Future<TreatmentPlan> updatePlanAttachments({
+    required String treatmentPlanId,
+    required List<TreatmentPlanAttachment> attachments,
+  }) async {
+    try {
+      final response = await _supabase
+          .from('treatment_plans')
+          .update({'attachments': attachments.map((a) => a.toJson()).toList()})
+          .eq('id', treatmentPlanId)
+          .select()
+          .single();
+      return TreatmentPlan.fromJson(response);
+    } catch (e) {
+      logE('Error updating plan files', error: e);
       handleRepositoryError(e);
     }
   }
@@ -775,7 +753,7 @@ class PatientsRepository extends BaseRepository {
   /// Update patient information
   Future<app_models.User> updatePatient({
     required String patientId,
-    String? fullName,
+    required String fullName,
     String? email,
     String? phone,
     int? age,
@@ -816,16 +794,16 @@ class PatientsRepository extends BaseRepository {
         }
       }
 
+      // Empty fields are stored as null, so the doctor can clear them
       final updateData = <String, dynamic>{
+        'full_name': fullName,
+        'email': email?.trim().toLowerCase(),
+        'phone': phone?.trim(),
+        'age': age,
+        'gender': gender,
+        'address': address,
         'updated_at': DateTime.now().toIso8601String(),
       };
-
-      if (fullName != null) updateData['full_name'] = fullName;
-      if (email != null) updateData['email'] = email.trim().toLowerCase();
-      if (phone != null) updateData['phone'] = phone.trim();
-      if (age != null) updateData['age'] = age;
-      if (gender != null) updateData['gender'] = gender;
-      if (address != null) updateData['address'] = address;
 
       final response = await _supabase
           .from('users')

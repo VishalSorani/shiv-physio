@@ -1,3 +1,4 @@
+import '/core/localization/notification_text.dart';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -91,10 +92,10 @@ class BillsRepository extends BaseRepository {
     try {
       await _notificationRepository.sendNotificationToUser(
         userId: bill.patientId,
-        title: 'New bill available',
-        message:
-            'Your physiotherapy bill of Rs. ${bill.totalAmount}/- is ready. '
-            'Open My Bills to view or download it.',
+        title: NotificationText.outgoing('New bill available'),
+        message: NotificationText.outgoing(NotificationText.bill, {
+          'amount': '${bill.totalAmount}',
+        }),
         notificationType: 'bill_created',
         relatedId: bill.id,
         data: {'type': 'bill_created', 'bill_id': bill.id},
@@ -126,6 +127,30 @@ class BillsRepository extends BaseRepository {
     final userId = _currentUserId;
     if (userId == null) return [];
     return getPatientBills(userId);
+  }
+
+  /// Total amount billed by the doctor in [from, to).
+  Future<int> getBilledTotal({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final userId = _currentUserId;
+    if (userId == null) return 0;
+    try {
+      final rows = await _supabase
+          .from('bills')
+          .select('total_amount')
+          .eq('doctor_id', userId)
+          .gte('created_at', from.toUtc().toIso8601String())
+          .lt('created_at', to.toUtc().toIso8601String());
+      return rows.fold<int>(
+        0,
+        (sum, r) => sum + ((r['total_amount'] as num?)?.toInt() ?? 0),
+      );
+    } catch (e) {
+      logE('Error fetching billed total', error: e);
+      handleRepositoryError(e);
+    }
   }
 
   Future<void> deleteBill(Bill bill) async {

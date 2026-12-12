@@ -1,205 +1,135 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../data/base_class/base_controller.dart';
-import '../../../data/modules/content_repository.dart';
-import '../../../data/models/content_item.dart';
-import '../../../widgets/app_snackbar.dart';
-import 'content_viewer_dialogs.dart' as viewer;
-import 'upload_content_binding.dart';
-import 'upload_content_screen.dart';
 
+import '/data/base_class/base_controller.dart';
+import '/data/models/content_item.dart';
+import '/data/modules/content_repository.dart';
+import '/screens/doctor_dashboard/content/upload_content_binding.dart';
+import '/screens/doctor_dashboard/content/upload_content_screen.dart';
+import '/widgets/app_content_viewer.dart';
+import '/widgets/app_kit.dart';
+import '/widgets/app_snackbar.dart';
+
+/// Posts the doctor has made: published ones and drafts.
 class ContentManagementController extends BaseController {
   static const String contentId = 'content_management_content';
-  static const String libraryId = 'content_library';
-  static const String tabsId = 'content_tabs';
-  static const String countId = 'content_count';
 
   final ContentRepository _contentRepository;
 
   ContentManagementController(this._contentRepository);
 
-  // Loading state
-  bool _isLoading = false;
+  bool _isLoading = true;
+  @override
   bool get isLoading => _isLoading;
+  bool _failed = false;
+  bool get failed => _failed;
 
-  // Selected category filter
-  ContentCategory _selectedCategory = ContentCategory.all;
-  ContentCategory get selectedCategory => _selectedCategory;
+  bool _showDrafts = false;
+  bool get showDrafts => _showDrafts;
 
-  // Content items
-  List<ContentItem> _allContentItems = [];
-  List<ContentItem> get contentItems {
-    if (_selectedCategory == ContentCategory.all) {
-      return _allContentItems;
-    }
-    return _allContentItems
-        .where((item) => item.category == _selectedCategory)
-        .toList();
-  }
+  List<ContentItem> _items = [];
+  List<ContentItem> get _published =>
+      _items.where((i) => i.isPublished).toList();
+  List<ContentItem> get _drafts => _items.where((i) => !i.isPublished).toList();
+  List<ContentItem> get visibleItems => _showDrafts ? _drafts : _published;
 
-  // Total count
-  int _totalCount = 0;
-  int get totalCount => _totalCount;
-
-  /// Load content items from Supabase
-  Future<void> loadContentItems({bool showLoading = true}) async {
-    await handleAsyncOperation(() async {
-      if (showLoading) {
-        _isLoading = true;
-        update([contentId]);
-      }
-
-      try {
-        // Load all content items
-        _allContentItems = await _contentRepository.getContentItems();
-
-        // Get total count
-        _totalCount = await _contentRepository.getContentCount();
-
-        update([libraryId, countId]);
-      } finally {
-        if (showLoading) {
-          _isLoading = false;
-          update([contentId]);
-        }
-      }
-    });
-  }
-
-  /// Refresh content items (for pull-to-refresh)
-  Future<void> refreshContentItems() async {
-    await loadContentItems(showLoading: false);
-  }
-
-  /// Change selected category filter
-  void onCategoryChanged(ContentCategory category) {
-    if (_selectedCategory != category) {
-      _selectedCategory = category;
-      update([tabsId, libraryId]);
-    }
-  }
-
-  /// Handle video upload
-  void onUploadVideo() {
-    // Navigate to upload screen with video type pre-selected
-    Get.to(
-      () => const UploadContentScreen(initialType: ContentType.video),
-      binding: UploadContentBinding(initialType: ContentType.video),
-    )?.then((result) {
-      // Reload content if upload was successful
-      if (result == true) {
-        loadContentItems();
-      }
-    });
-  }
-
-  /// Handle image upload
-  void onUploadImage() {
-    // Navigate to upload screen with image type pre-selected
-    Get.to(
-      () => const UploadContentScreen(initialType: ContentType.image),
-      binding: UploadContentBinding(initialType: ContentType.image),
-    )?.then((result) {
-      // Reload content if upload was successful
-      if (result == true) {
-        loadContentItems();
-      }
-    });
-  }
-
-  /// Handle edit content
-  void onEditContent(ContentItem item) {
-    // Navigate to upload screen with existing content data for editing
-    Get.to(
-      () => UploadContentScreen(
-        initialType: item.type,
-        existingContent: item,
-      ),
-      binding: UploadContentBinding(initialType: item.type),
-      arguments: item, // Pass as route argument
-    )?.then((result) {
-      // Reload content if update was successful
-      if (result == true) {
-        loadContentItems();
-      }
-    });
-  }
-
-  /// Handle delete content with confirmation
-  Future<void> onDeleteContent(ContentItem item) async {
-    // Show confirmation dialog
-    final shouldDelete = await Get.dialog<bool>(
-      AlertDialog(
-        title: const Text('Delete Content'),
-        content: Text(
-          'Are you sure you want to delete "${item.title}"? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Get.back(result: true),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (shouldDelete == true) {
-      await handleAsyncOperation(() async {
-        await _contentRepository.deleteContent(item.id);
-        // Reload content
-        await loadContentItems();
-        AppSnackBar.success(
-          title: 'Success',
-          message: 'Content deleted successfully',
-        );
-      });
-    }
-  }
-
-  /// Handle view/play content
-  void onViewContent(ContentItem item) {
-    if (item.type == ContentType.video) {
-      // Show video player dialog
-      Get.dialog(
-        Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(16),
-          child: viewer.VideoPlayerDialog(item: item),
-        ),
-        barrierDismissible: true,
-      );
-    } else {
-      // Show image viewer dialog
-      Get.dialog(
-        Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(16),
-          child: viewer.ImageViewerDialog(item: item),
-        ),
-        barrierDismissible: true,
-      );
-    }
-  }
+  List<String> get tabLabels => [
+    'Published · @count'.trParams({'count': '${_published.length}'}),
+    'Drafts · @count'.trParams({'count': '${_drafts.length}'}),
+  ];
 
   @override
   void onInit() {
     super.onInit();
-    loadContentItems();
+    trackScreenView('doctor_content_screen');
+    refreshContentItems();
+  }
+
+  Future<void> refreshContentItems() async {
+    try {
+      _items = await _contentRepository.getContentItems();
+      _failed = false;
+    } catch (_) {
+      _failed = true; // Logged by the repository
+    }
+    _isLoading = false;
+    update([contentId]);
+  }
+
+  Future<void> retry() {
+    _isLoading = true;
+    update([contentId]);
+    return refreshContentItems();
+  }
+
+  void onTabChanged(int index) {
+    _showDrafts = index == 1;
+    update([contentId]);
+  }
+
+  Future<void> onPostTap(ContentItem item) async {
+    final actions = [
+      'View'.tr,
+      'Edit'.tr,
+      item.isPublished ? 'Move to drafts'.tr : 'Publish'.tr,
+      'Delete'.tr,
+    ];
+    final index = await showAppOptions(
+      Get.context!,
+      title: item.title,
+      options: actions,
+    );
+    switch (index) {
+      case 0:
+        showContentViewer(item);
+      case 1:
+        await _edit(item);
+      case 2:
+        await _setPublished(item, !item.isPublished);
+      case 3:
+        await _delete(item);
+    }
+  }
+
+  Future<void> _edit(ContentItem item) async {
+    final saved = await Get.to<bool>(
+      () => const UploadContentScreen(),
+      binding: UploadContentBinding(existing: item),
+    );
+    if (saved == true) await refreshContentItems();
+  }
+
+  Future<void> _setPublished(ContentItem item, bool publish) async {
+    await handleAsyncOperation(
+      () =>
+          _contentRepository.updateContent(item.copyWith(isPublished: publish)),
+    );
+    await refreshContentItems();
+    AppSnackBar.success(
+      title: publish ? 'Post published'.tr : 'Moved to drafts'.tr,
+      message: publish
+          ? 'Patients can see it in their feed.'.tr
+          : 'Only you can see it now.'.tr,
+    );
+  }
+
+  Future<void> _delete(ContentItem item) async {
+    final confirmed = await showAppConfirm(
+      Get.context!,
+      title: 'Delete this post?'.tr,
+      message: '"@title" is removed for all patients. This cannot be undone.'
+          .trParams({'title': item.title}),
+      confirmLabel: 'Delete'.tr,
+      destructive: true,
+    );
+    if (!confirmed) return;
+    await handleAsyncOperation(() => _contentRepository.deleteContent(item.id));
+    await refreshContentItems();
+    AppSnackBar.success(title: 'Post deleted'.tr, message: item.title);
   }
 
   @override
   void handleNetworkChange(bool isConnected) {
-    // ignore: discarded_futures
     handleNetworkChangeDefault(isConnected);
-    if (isConnected) {
-      loadContentItems();
-    }
+    if (isConnected) refreshContentItems();
   }
 }

@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_constants.dart';
-import '../../../data/base_class/base_screen.dart';
-import '../../../data/models/enums.dart';
-import '../../../widgets/app_appointment_request_card.dart';
-import '../../../widgets/app_custom_app_bar.dart';
-import '../notifications/notifications_screen.dart';
-import '../notifications/notifications_binding.dart';
-import 'appointments_controller.dart';
+import '/data/base_class/base_screen.dart';
+import '/data/models/appointment_request.dart';
+import '/data/models/enums.dart';
+import '/screens/doctor_dashboard/appointments/appointments_controller.dart';
+import '/utils/formatters.dart';
+import '/widgets/app_bottom_nav_bar.dart';
+import '/widgets/app_kit.dart';
+import '/widgets/app_month_calendar.dart';
+import '/widgets/app_schedule_rows.dart';
 
 class DoctorAppointmentsScreen
     extends BaseScreenView<DoctorAppointmentsController> {
@@ -19,358 +18,254 @@ class DoctorAppointmentsScreen
 
   @override
   Widget buildView(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bgColor = isDark
-        ? AppColors.backgroundDark
-        : AppColors.backgroundLight;
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppCustomAppBar(
-        title: 'Appointment Requests',
-        centerTitle: true,
-        action: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              Get.to(
-                () => const DoctorNotificationsScreen(),
-                binding: DoctorNotificationsBinding(),
-              );
-            },
-            borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-            child: Container(
-              padding: const EdgeInsets.all(AppConstants.spacing2),
-              child: Icon(
-                Icons.notifications_outlined,
-                color: isDark ? Colors.white : const Color(0xFF111518),
-              ),
-            ),
-          ),
-        ),
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // Filter Chips
-            GetBuilder<DoctorAppointmentsController>(
-              id: DoctorAppointmentsController.filtersId,
-              builder: (controller) =>
-                  _buildFilters(context, controller, isDark),
-            ),
-            // Content
-            Expanded(
-              child: GetBuilder<DoctorAppointmentsController>(
-                id: DoctorAppointmentsController.contentId,
-                builder: (controller) {
-                  if (controller.isLoading &&
-                      controller.appointmentRequests.isEmpty) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppConstants.spacing8),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator(),
-                            const SizedBox(height: AppConstants.spacing4),
-                            Text(
-                              'Loading appointments...',
-                              style: TextStyle(
-                                fontSize: AppConstants.body2Size,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : AppColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  return GetBuilder<DoctorAppointmentsController>(
-                    id: DoctorAppointmentsController.listId,
-                    builder: (controller) {
-                      if (controller.appointmentRequests.isEmpty) {
-                        return _buildEmptyState(context, isDark);
-                      }
-                      return RefreshIndicator(
-                        onRefresh: () =>
-                            controller.refreshAppointmentRequests(),
-                        color: AppColors.primary,
-                        child: _buildAppointmentsList(
-                          context,
-                          controller,
-                          isDark,
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilters(
-    BuildContext context,
-    DoctorAppointmentsController controller,
-    bool isDark,
-  ) {
-    final filters = [
-      {'label': 'All', 'icon': Icons.filter_list},
-      {'label': 'Accepted', 'icon': Icons.check_circle_outline},
-      {'label': 'Rejected', 'icon': Icons.cancel_outlined},
-      {'label': 'Date', 'icon': Icons.calendar_today},
-    ];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacing4,
-        vertical: AppConstants.spacing3,
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: filters.asMap().entries.map((entry) {
-            final index = entry.key;
-            final filter = entry.value;
-            final isSelected = controller.selectedFilterIndex == index;
-
-            return Padding(
-              padding: const EdgeInsets.only(right: AppConstants.spacing3),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () async {
-                    HapticFeedback.selectionClick();
-                    if (index == 3) {
-                      // Date filter - show date picker
-                      final selectedDate = await showDatePicker(
-                        context: context,
-                        initialDate: controller.selectedDate ?? DateTime.now(),
-                        firstDate: DateTime.now().subtract(
-                          const Duration(days: 365),
-                        ),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                        builder: (context, child) {
-                          return Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: ColorScheme.light(
-                                primary: AppColors.primary,
-                                onPrimary: Colors.white,
-                                surface: isDark
-                                    ? AppColors.surfaceDark
-                                    : Colors.white,
-                                onSurface: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF111518),
-                              ),
-                            ),
-                            child: child!,
-                          );
-                        },
-                      );
-                      if (selectedDate != null) {
-                        controller.onDateSelected(selectedDate);
-                        controller.onFilterChanged(index);
-                      } else if (controller.selectedDate == null) {
-                        // If no date selected and no previous date, don't change filter
-                        return;
-                      } else {
-                        controller.onFilterChanged(index);
-                      }
-                    } else {
-                      controller.onFilterChanged(index);
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(
-                    AppConstants.radiusCircular,
+    final clearance = AppBottomNavBar.clearance(context);
+    return GetBuilder<DoctorAppointmentsController>(
+      id: DoctorAppointmentsController.contentId,
+      builder: (c) => Stack(
+        children: [
+          Column(
+            children: [
+              AppPageHeader(
+                title: 'Schedule'.tr,
+                subtitle: DateFormat('EEEE, d MMMM').format(c.selectedDate),
+                showBack: false,
+                actions: [
+                  AppIconButton(
+                    AppIcons.block,
+                    tooltip: 'Block time'.tr,
+                    onTap: () => c.dashboard.blockTime(day: c.selectedDate),
                   ),
-                  child: AnimatedContainer(
-                    duration: AppConstants.shortAnimation,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppConstants.spacing4,
-                      vertical: AppConstants.spacing2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? (isDark
-                                ? AppColors.primary
-                                : const Color(0xFF111518))
-                          : (isDark ? const Color(0xFF2A3844) : Colors.white),
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusCircular,
-                      ),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.transparent
-                            : (isDark
-                                  ? Colors.grey.shade700
-                                  : Colors.grey.shade200),
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          filter['icon'] as IconData,
-                          size: 18,
-                          color: isSelected
-                              ? Colors.white
-                              : (isDark
-                                    ? Colors.grey.shade300
-                                    : const Color(0xFF111518)),
-                        ),
-                        const SizedBox(width: AppConstants.spacing2),
-                        Text(
-                          index == 3 && controller.selectedDate != null
-                              ? DateFormat(
-                                  'MMM d',
-                                ).format(controller.selectedDate!)
-                              : filter['label'] as String,
-                          style: TextStyle(
-                            fontSize: AppConstants.body2Size,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark
-                                      ? Colors.grey.shade300
-                                      : const Color(0xFF111518)),
-                          ),
-                        ),
-                        if (index == 3 &&
-                            controller.selectedDate != null &&
-                            isSelected)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: AppConstants.spacing2,
-                            ),
-                            child: GestureDetector(
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                controller.clearDateFilter();
-                                controller.onFilterChanged(0); // Switch to All
-                              },
-                              child: Icon(
-                                Icons.close,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  AppIconButton(
+                    AppIcons.settings,
+                    tooltip: 'Availability'.tr,
+                    onTap: c.dashboard.openAvailability,
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: AppSegmentedControl(
+                  labels: ['Day'.tr, 'Week'.tr, 'Month'.tr],
+                  selectedIndex: c.mode.index,
+                  onChanged: c.onModeChanged,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: c.mode == ScheduleMode.day
+                    ? AppDateStrip(
+                        firstDate: c.firstDate,
+                        dayCount: DoctorAppointmentsController.dayCount,
+                        selected: c.selectedDate,
+                        onSelected: c.onDateSelected,
+                      )
+                    : _PeriodBar(controller: c),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: c.refreshAppointmentRequests,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(20, 12, 20, clearance + 68),
+                    children: _content(c),
                   ),
                 ),
               ),
-            );
-          }).toList(),
-        ),
+            ],
+          ),
+          Positioned(
+            right: 20,
+            bottom: clearance + 4,
+            child: AppFab(
+              label: 'Appointment'.tr,
+              onTap: c.dashboard.bookVisit,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildAppointmentsList(
-    BuildContext context,
-    DoctorAppointmentsController controller,
-    bool isDark,
-  ) {
-    return ListView.builder(
-      padding: EdgeInsets.only(
-        top: AppConstants.spacing4,
-        left: AppConstants.spacing4,
-        right: AppConstants.spacing4,
-        bottom: AppConstants.spacing8 + 64, // Space for bottom nav
+  List<Widget> _content(DoctorAppointmentsController c) {
+    if (c.isLoading) return const [AppLoading()];
+    if (c.failed) {
+      return [
+        AppEmptyState(
+          title: 'Could not load the schedule'.tr,
+          message: 'Check your internet connection and try again.'.tr,
+          actionLabel: 'Try again'.tr,
+          onAction: c.retry,
+        ),
+      ];
+    }
+    return switch (c.mode) {
+      ScheduleMode.day => _dayContent(c),
+      ScheduleMode.week => _weekContent(c),
+      ScheduleMode.month => [
+        AppMonthCalendar(
+          month: c.selectedDate,
+          countOn: (day) => c.visitsOn(day).length,
+          onDayTap: c.openDay,
+        ),
+      ],
+    };
+  }
+
+  List<Widget> _dayContent(DoctorAppointmentsController c) {
+    final groups = c.dayGroups;
+    if (groups.isEmpty) {
+      return [
+        AppEmptyState(
+          compact: true,
+          icon: AppIcons.calendar,
+          title: 'Nothing on this day'.tr,
+          message: 'No visits and no free slots.'.tr,
+        ),
+      ];
+    }
+    return [
+      Text(
+        c.daySummary,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.muted,
+        ),
       ),
-      itemCount: controller.appointmentRequests.length,
-      itemBuilder: (context, index) {
-        final request = controller.appointmentRequests[index];
-        final isRejecting = controller.rejectingIndex == index;
-        final isAccepting = controller.acceptingIndex == index;
-        final isConfirmingReject = controller.confirmingRejectIndex == index;
+      for (final MapEntry(key: label, value: entries) in groups.entries) ...[
+        const SizedBox(height: 14),
+        AppOverline(label),
+        const SizedBox(height: 10),
+        for (final entry in entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppTimeRow(
+              time: switch (entry) {
+                BlockedEntry(allDay: true) => 'All day'.tr,
+                _ => DateFormat('h:mm').format(entry.start),
+              },
+              child: switch (entry) {
+                VisitEntry(:final request) => _VisitRow(
+                  request: request,
+                  onTap: () => c.dashboard.openVisit(request),
+                ),
+                FreeEntry(:final start) => AppFreeSlotRow(
+                  onTap: () => c.onFreeSlotTap(start),
+                ),
+                BlockedEntry(:final timeOff) => AppBlockedRow(
+                  label: [
+                    'Blocked'.tr,
+                    if (timeOff.reason?.isNotEmpty ?? false) timeOff.reason!,
+                  ].join(' · '),
+                  onTap: () => c.onBlockedTap(entry),
+                ),
+              },
+            ),
+          ),
+      ],
+    ];
+  }
 
-        // Only show actions for pending appointments
-        final isPending =
-            request.appointment.status == AppointmentStatus.pending;
+  List<Widget> _weekContent(DoctorAppointmentsController c) {
+    final days = c.weekDaysWithVisits;
+    if (days.isEmpty) {
+      return [
+        AppEmptyState(
+          compact: true,
+          icon: AppIcons.calendar,
+          title: 'No visits this week'.tr,
+          message: 'Visits you confirm or add are listed here.'.tr,
+        ),
+      ];
+    }
+    return [
+      for (final day in days) ...[
+        AppSectionTitle(
+          formatRelativeDay(day),
+          trailing: AppTextLink('Open day'.tr, onTap: () => c.openDay(day)),
+        ),
+        const SizedBox(height: 8),
+        for (final request in c.visitsOn(day))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppTimeRow(
+              time: DateFormat(
+                'h:mm',
+              ).format(request.appointment.startAt.toLocal()),
+              child: _VisitRow(
+                request: request,
+                onTap: () => c.dashboard.openVisit(request),
+              ),
+            ),
+          ),
+        const SizedBox(height: 10),
+      ],
+    ];
+  }
+}
 
-        return AppAppointmentRequestCard(
-          patientName: request.patient.fullName ?? 'Unknown Patient',
-          patientAgeGender: request.patientAgeGender ?? 'Age not specified',
-          patientAvatarUrl: request.patient.avatarUrl,
-          status: request.requestStatus,
-          appointmentStatus: request.appointment.status,
-          date: request.formattedDate,
-          time: request.formattedTime,
-          reasonForVisit: request.reasonForVisit,
-          isRejecting: isRejecting,
-          rejectionReason: controller.rejectionReasons(index),
-          isAccepting: isAccepting,
-          isConfirmingReject: isConfirmingReject,
-          showActions: isPending, // Only show actions for pending appointments
-          onAccept: isPending ? () => controller.onAcceptRequest(index) : null,
-          onReject: isPending ? () => controller.onRejectRequest(index) : null,
-          onCancelReject: () => controller.onCancelReject(index),
-          onRejectionReasonChanged: (reason) =>
-              controller.onRejectionReasonChanged(index, reason),
-          onConfirmReject: () => controller.onConfirmReject(index),
-        );
+class _PeriodBar extends StatelessWidget {
+  final DoctorAppointmentsController controller;
+
+  const _PeriodBar({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = (controller.mode == ScheduleMode.week ? 'week' : 'month').tr;
+    return Row(
+      children: [
+        AppIconButton(
+          AppIcons.back,
+          tooltip: 'Previous @unit'.trParams({'unit': unit}),
+          background: Colors.white,
+          borderColor: AppColors.border,
+          onTap: () => controller.movePeriod(-1),
+        ),
+        Expanded(
+          child: Text(
+            controller.periodLabel,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+        AppIconButton(
+          AppIcons.chevronRight,
+          tooltip: 'Next @unit'.trParams({'unit': unit}),
+          background: Colors.white,
+          borderColor: AppColors.border,
+          onTap: () => controller.movePeriod(1),
+        ),
+      ],
+    );
+  }
+}
+
+class _VisitRow extends StatelessWidget {
+  final AppointmentRequest request;
+  final VoidCallback onTap;
+
+  const _VisitRow({required this.request, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final status = request.appointment.status;
+    return AppVisitRow(
+      title: request.visitorName,
+      subtitle: request.appointment.title.tr,
+      edgeColor: switch (status) {
+        AppointmentStatus.completed => AppColors.success,
+        AppointmentStatus.pending => AppColors.warning,
+        AppointmentStatus.noShow => AppColors.danger,
+        AppointmentStatus.cancelled => AppColors.outline,
+        AppointmentStatus.confirmed => AppColors.primary,
       },
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context, bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.inbox_outlined,
-              size: 64,
-              color: isDark ? Colors.grey.shade600 : AppColors.onSurfaceVariant,
-            ),
-            const SizedBox(height: AppConstants.spacing4),
-            Text(
-              'No Appointment Requests',
-              style: TextStyle(
-                fontSize: AppConstants.h3Size,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF111518),
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing2),
-            Text(
-              'New appointment requests will appear here',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppConstants.body2Size,
-                color: isDark
-                    ? Colors.grey.shade400
-                    : AppColors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
+      badge: AppBadge.appointment(status),
+      onTap: onTap,
     );
   }
 }

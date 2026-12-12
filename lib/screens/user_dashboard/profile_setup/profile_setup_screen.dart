@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_constants.dart';
-import '../../../data/base_class/base_screen.dart';
-import 'profile_setup_controller.dart';
 
+import '/core/constants/app_constants.dart';
+import '/data/base_class/base_screen.dart';
+import '/screens/user_dashboard/profile_setup/profile_setup_controller.dart';
+import '/widgets/app_google_logo.dart';
+import '/widgets/app_kit.dart';
+
+/// First step after signing in: the few details the clinic needs.
 class ProfileSetupScreen extends BaseScreenView<ProfileSetupController> {
   const ProfileSetupScreen({super.key});
 
@@ -13,91 +16,45 @@ class ProfileSetupScreen extends BaseScreenView<ProfileSetupController> {
 
   @override
   Widget buildView(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.backgroundDark : Colors.white;
-    final surfaceColor = isDark ? Colors.grey.shade800 : Colors.grey.shade50;
-    final textColor = isDark ? Colors.white : const Color(0xFF111518);
-    final secondaryTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: SafeArea(
-        child: Column(
+    return _DetailsPage(
+      title: 'About you'.tr,
+      subtitle: 'One quick step before you start'.tr,
+      showBack: false,
+      buttonLabel: 'Continue'.tr,
+      onSubmit: controller.onContinue,
+      footer: (c) => AppTappable(
+        onTap: c.onConsentChanged,
+        selected: c.consent,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // App Bar
-            GetBuilder<ProfileSetupController>(
-              id: ProfileSetupController.appBarId,
-              builder: (controller) => _buildAppBar(context, isDark, controller),
+            AnimatedContainer(
+              duration: AppConstants.shortAnimation,
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.consent ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: c.consent ? AppColors.primary : AppColors.outline,
+                  width: 2,
+                ),
+              ),
+              child: c.consent
+                  ? const AppIcon(AppIcons.check, size: 14, color: Colors.white)
+                  : null,
             ),
-            // Scrollable Content
+            const SizedBox(width: 12),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing4),
-                child: Column(
-                  children: [
-                    const SizedBox(height: AppConstants.spacing4),
-                    // Headline
-                    GetBuilder<ProfileSetupController>(
-                      id: ProfileSetupController.headerId,
-                      builder: (_) => _buildHeader(textColor, secondaryTextColor),
-                    ),
-                    const SizedBox(height: AppConstants.spacing6),
-                    // Profile Photo
-                    GetBuilder<ProfileSetupController>(
-                      id: ProfileSetupController.photoId,
-                      builder: (controller) => _buildProfilePhoto(
-                        context,
-                        controller,
-                        isDark,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacing6),
-                    // Form Fields
-                    GetBuilder<ProfileSetupController>(
-                      id: ProfileSetupController.fullNameId,
-                      builder: (controller) => _buildFullNameField(
-                        controller,
-                        surfaceColor,
-                        textColor,
-                        secondaryTextColor,
-                        isDark,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacing4),
-                    GetBuilder<ProfileSetupController>(
-                      id: ProfileSetupController.phoneId,
-                      builder: (controller) => _buildPhoneField(
-                        controller,
-                        surfaceColor,
-                        textColor,
-                        secondaryTextColor,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacing4),
-                    GetBuilder<ProfileSetupController>(
-                      id: ProfileSetupController.addressId,
-                      builder: (controller) => _buildAddressField(
-                        controller,
-                        surfaceColor,
-                        textColor,
-                        secondaryTextColor,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacing6),
-                    // Action Buttons
-                    GetBuilder<ProfileSetupController>(
-                      id: ProfileSetupController.buttonId,
-                      builder: (controller) => _buildActionButtons(
-                        controller,
-                        isDark,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacing4),
-                    // Security Note
-                    _buildSecurityNote(secondaryTextColor),
-                    const SizedBox(height: AppConstants.spacing6),
-                  ],
+              child: Text(
+                'I consent to the clinic storing my health records to provide '
+                        'treatment.'
+                    .tr,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: AppColors.body,
                 ),
               ),
             ),
@@ -106,486 +63,162 @@ class ProfileSetupScreen extends BaseScreenView<ProfileSetupController> {
       ),
     );
   }
+}
 
-  Widget _buildAppBar(
-    BuildContext context,
-    bool isDark,
-    ProfileSetupController controller,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacing4,
-        vertical: AppConstants.spacing2,
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.backgroundDark : Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: controller.onBack,
-              borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-              child: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.arrow_back,
-                  color: isDark ? Colors.white : const Color(0xFF111518),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              'Profile Setup',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppConstants.h4Size,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF111518),
-              ),
-            ),
-          ),
-          const SizedBox(width: 48), // Balance the back button
-        ],
-      ),
-    );
-  }
+/// Same form, opened from the profile tab.
+class PersonalDetailsScreen extends BaseScreenView<ProfileSetupController> {
+  const PersonalDetailsScreen({super.key});
 
-  Widget _buildHeader(Color textColor, Color secondaryTextColor) {
-    return Column(
-      children: [
-        Text(
-          'Complete Your Profile',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: textColor,
-            height: 1.2,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing2),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing4),
-          child: Text(
-            'Please provide a few more details for Dr. Pradip Chauhan\'s records.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppConstants.body1Size,
-              color: secondaryTextColor,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProfilePhoto(
-    BuildContext context,
-    ProfileSetupController controller,
-    bool isDark,
-  ) {
-    return GestureDetector(
-      onTap: controller.onPhotoTap,
-      child: Column(
-        children: [
-          Stack(
-            children: [
-              Container(
-                width: 128,
-                height: 128,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-                    width: 4,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: controller.avatarUrl != null &&
-                          controller.avatarUrl!.isNotEmpty
-                      ? Image.network(
-                          controller.avatarUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              _buildDefaultAvatar(isDark),
-                        )
-                      : _buildDefaultAvatar(isDark),
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark ? AppColors.backgroundDark : Colors.white,
-                      width: 3,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.photo_camera,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacing3),
-          Text(
-            'Upload Photo',
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDefaultAvatar(bool isDark) {
-    return Container(
-      color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-      child: Icon(
-        Icons.person,
-        size: 64,
-        color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
-      ),
-    );
-  }
-
-  Widget _buildFullNameField(
-    ProfileSetupController controller,
-    Color surfaceColor,
-    Color textColor,
-    Color secondaryTextColor,
-    bool isDark,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: AppConstants.spacing3),
-          child: Text(
-            'Full Name',
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              fontWeight: FontWeight.bold,
-              color: textColor,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing2),
-        Container(
-          height: 56,
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: AppConstants.spacing4),
-              Icon(
-                Icons.person,
-                color: secondaryTextColor,
-                size: AppConstants.iconSizeMedium,
-              ),
-              const SizedBox(width: AppConstants.spacing3),
-              Expanded(
-                child: Text(
-                  controller.fullName,
-                  style: TextStyle(
-                    fontSize: AppConstants.body1Size,
-                    color: secondaryTextColor,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacing4),
-              Icon(
-                Icons.check_circle,
-                color: AppColors.success,
-                size: 20,
-              ),
-              const SizedBox(width: AppConstants.spacing4),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPhoneField(
-    ProfileSetupController controller,
-    Color surfaceColor,
-    Color textColor,
-    Color secondaryTextColor,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: AppConstants.spacing3),
-          child: Text(
-            'Phone Number',
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              fontWeight: FontWeight.bold,
-              color: textColor,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing2),
-        Container(
-          height: 56,
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: AppConstants.spacing4),
-              Icon(
-                Icons.call,
-                color: AppColors.primary,
-                size: AppConstants.iconSizeMedium,
-              ),
-              const SizedBox(width: AppConstants.spacing3),
-              Expanded(
-                child: TextField(
-                  controller: TextEditingController(text: controller.phoneNumber)
-                    ..selection = TextSelection.fromPosition(
-                      TextPosition(offset: controller.phoneNumber.length),
-                    ),
-                  onChanged: controller.updatePhoneNumber,
-                  keyboardType: TextInputType.phone,
-                  style: TextStyle(
-                    fontSize: AppConstants.body1Size,
-                    color: textColor,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '+1 (555) 000-0000',
-                    hintStyle: TextStyle(
-                      color: secondaryTextColor,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacing4),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAddressField(
-    ProfileSetupController controller,
-    Color surfaceColor,
-    Color textColor,
-    Color secondaryTextColor,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: AppConstants.spacing3),
-          child: Text(
-            'Home Address',
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              fontWeight: FontWeight.bold,
-              color: textColor,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing2),
-        Container(
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(32),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(width: AppConstants.spacing4),
-              Padding(
-                padding: const EdgeInsets.only(top: AppConstants.spacing4),
-                child: Icon(
-                  Icons.home,
-                  color: AppColors.primary,
-                  size: AppConstants.iconSizeMedium,
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacing3),
-              Expanded(
-                child: TextField(
-                  controller: TextEditingController(text: controller.address)
-                    ..selection = TextSelection.fromPosition(
-                      TextPosition(offset: controller.address.length),
-                    ),
-                  onChanged: controller.updateAddress,
-                  maxLines: 4,
-                  minLines: 3,
-                  keyboardType: TextInputType.multiline,
-                  style: TextStyle(
-                    fontSize: AppConstants.body1Size,
-                    color: textColor,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Street, City, Zip Code',
-                    hintStyle: TextStyle(
-                      color: secondaryTextColor,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: AppConstants.spacing4,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacing4),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionButtons(
-    ProfileSetupController controller,
-    bool isDark,
-  ) {
-    return Column(
-      children: [
-        // Save & Continue Button
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: controller.isSaving ? null : controller.onSaveAndContinue,
-            borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-            child: AnimatedContainer(
-              duration: AppConstants.shortAnimation,
-              height: 56,
-              decoration: BoxDecoration(
-                color: controller.isSaving
-                    ? AppColors.primary.withOpacity(0.6)
-                    : AppColors.primary,
-                borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-                boxShadow: controller.isSaving
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: AppColors.primary.withOpacity(0.3),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (controller.isSaving)
-                    const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  else ...[
-                    Text(
-                      'Save & Continue',
-                      style: TextStyle(
-                        fontSize: AppConstants.h4Size,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spacing2),
-                    const Icon(
-                      Icons.arrow_forward,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing4),
-        // Skip Button
-        TextButton(
-          onPressed: controller.onSkip,
-          child: Text(
-            'Skip for now',
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSecurityNote(Color secondaryTextColor) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(
-          Icons.lock,
-          size: 16,
-          color: AppColors.success,
-        ),
-        const SizedBox(width: AppConstants.spacing2),
-        Text(
-          'Your data is secure with Dr. Chauhan',
-          style: TextStyle(
-            fontSize: AppConstants.captionSize,
-            color: secondaryTextColor,
-          ),
-        ),
-      ],
+  @override
+  Widget buildView(BuildContext context) {
+    return _DetailsPage(
+      title: 'Personal details'.tr,
+      buttonLabel: 'Save'.tr,
+      onSubmit: controller.onSave,
     );
   }
 }
 
+class _DetailsPage extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final bool showBack;
+  final String buttonLabel;
+  final VoidCallback onSubmit;
+  final Widget Function(ProfileSetupController c)? footer;
+
+  const _DetailsPage({
+    required this.title,
+    this.subtitle,
+    this.showBack = true,
+    required this.buttonLabel,
+    required this.onSubmit,
+    this.footer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppPageHeader(
+        title: title,
+        subtitle: subtitle,
+        showBack: showBack,
+      ),
+      body: GetBuilder<ProfileSetupController>(
+        id: ProfileSetupController.formId,
+        builder: (c) => ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          children: [
+            _AccountCard(controller: c),
+            const SizedBox(height: 18),
+            AppTextField(
+              label: 'Full name'.tr,
+              controller: c.nameController,
+              textCapitalization: TextCapitalization.words,
+            ),
+            const SizedBox(height: 18),
+            AppTextField(
+              label: 'Mobile number'.tr,
+              controller: c.phoneController,
+              keyboardType: TextInputType.phone,
+              helper: 'The clinic uses this to call you.'.tr,
+            ),
+            const SizedBox(height: 18),
+            AppTextField(
+              label: 'Age'.tr,
+              controller: c.ageController,
+              keyboardType: TextInputType.number,
+              maxLength: 3,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            ),
+            const SizedBox(height: 18),
+            AppField(
+              label: 'Gender'.tr,
+              child: Row(
+                children: [
+                  for (final gender in ProfileSetupController.genders) ...[
+                    AppChoiceChip(
+                      label: gender.capitalizeFirst!.tr,
+                      selected: c.gender == gender,
+                      onTap: () => c.onGenderChanged(gender),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            AppTextField(
+              label: 'Address (optional)'.tr,
+              controller: c.addressController,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (footer != null) ...[const SizedBox(height: 18), footer!(c)],
+          ],
+        ),
+      ),
+      bottomNavigationBar: GetBuilder<ProfileSetupController>(
+        id: ProfileSetupController.buttonId,
+        builder: (c) => AppBottomBar(
+          child: AppButton(
+            buttonLabel,
+            isLoading: c.isSaving,
+            onPressed: onSubmit,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Photo, name and the Google account in use.
+class _AccountCard extends StatelessWidget {
+  final ProfileSetupController controller;
+
+  const _AccountCard({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          AppTappable(
+            onTap: c.onPhotoTap,
+            semanticLabel: 'Change photo'.tr,
+            child: AppAvatar(
+              name: c.nameController.text,
+              imageUrl: c.avatarUrl,
+              size: 52,
+              background: AppColors.peach,
+              foreground: AppColors.ink,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                AppTextLink('Change photo'.tr, onTap: c.onPhotoTap),
+              ],
+            ),
+          ),
+          const AppGoogleLogo(size: 22),
+        ],
+      ),
+    );
+  }
+}

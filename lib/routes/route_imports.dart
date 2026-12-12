@@ -9,8 +9,6 @@ import 'package:shiv_physio_app/screens/user_dashboard/user_dashboard_binding.da
 import 'package:shiv_physio_app/screens/user_dashboard/user_dashboard_screen.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/profile_setup/profile_setup_binding.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/profile_setup/profile_setup_screen.dart';
-import 'package:shiv_physio_app/screens/user_dashboard/content/content_binding.dart';
-import 'package:shiv_physio_app/screens/user_dashboard/content/content_screen.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/book_appointment/book_appointment_binding.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/book_appointment/book_appointment_screen.dart';
 import 'package:shiv_physio_app/screens/user_dashboard/appointment_confirmation/appointment_confirmation_binding.dart';

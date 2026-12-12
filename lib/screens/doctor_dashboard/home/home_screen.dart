@@ -1,744 +1,536 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_constants.dart';
-import '../../../data/base_class/base_screen.dart';
-import '../../../widgets/app_analytics_card.dart';
-import '../../../widgets/app_pending_request_card.dart';
-import '../../../widgets/app_schedule_timeline_item.dart';
-import 'home_controller.dart';
+import '/data/base_class/base_screen.dart';
+import '/data/models/appointment_request.dart';
+import '/screens/doctor_dashboard/doctor_dashboard_controller.dart';
+import '/screens/doctor_dashboard/home/home_controller.dart';
+import '/utils/formatters.dart';
+import '/widgets/app_bar_chart.dart';
+import '/widgets/app_bottom_nav_bar.dart';
+import '/widgets/app_kit.dart';
 
 class DoctorHomeScreen extends BaseScreenView<DoctorHomeController> {
   const DoctorHomeScreen({super.key});
 
   @override
   Widget buildView(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bgColor = isDark
-        ? AppColors.backgroundDark
-        : AppColors.backgroundLight;
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: SafeArea(
-        bottom: false,
-        child: GetBuilder<DoctorHomeController>(
-          id: DoctorHomeController.contentId,
-          builder: (controller) {
-            if (controller.isLoading && !controller.hasData) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spacing8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+    const gap = SizedBox(height: 14);
+    return Column(
+      children: [
+        const _Header(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: controller.refreshHomeData,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                0,
+                20,
+                AppBottomNavBar.clearance(context),
+              ),
+              children: [
+                const _Stats(),
+                gap,
+                GetBuilder<DoctorHomeController>(
+                  id: DoctorHomeController.visitsId,
+                  builder: (c) => Column(
                     children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: AppConstants.spacing4),
-                      Text(
-                        'Loading...',
-                        style: TextStyle(
-                          fontSize: AppConstants.body2Size,
-                          color: isDark
-                              ? Colors.grey.shade400
-                              : AppColors.onSurfaceVariant,
+                      AppCard(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        child: Column(
+                          children: [
+                            AppSectionTitle(
+                              'This week'.tr,
+                              trailing: Text(
+                                c.weekCount == 1
+                                    ? '1 visit'.tr
+                                    : '@weekCount visits'.trParams({
+                                        'weekCount': '${c.weekCount}',
+                                      }),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            AppBarChart(
+                              labels: [
+                                'Mon'.tr,
+                                'Tue'.tr,
+                                'Wed'.tr,
+                                'Thu'.tr,
+                                'Fri'.tr,
+                                'Sat'.tr,
+                                'Sun'.tr,
+                              ],
+                              values: c.visitsPerDay,
+                              highlighted: DateTime.now().weekday - 1,
+                            ),
+                          ],
                         ),
                       ),
+                      if (c.nextVisit != null) ...[
+                        gap,
+                        _NextVisitCard(controller: c, request: c.nextVisit!),
+                      ],
                     ],
                   ),
                 ),
-              );
-            }
+                gap,
+                const _Requests(),
+                const SizedBox(height: 18),
+                AppSectionTitle('Quick actions'.tr),
+                const SizedBox(height: 12),
+                const _QuickActions(),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
-            return RefreshIndicator(
-              onRefresh: () => controller.refreshHomeData(),
-              color: AppColors.primary,
-              child: CustomScrollView(
-                slivers: [
-                  // Header
-                  SliverToBoxAdapter(
-                    child: _buildHeader(context, controller, isDark),
-                  ),
-                  // Main Content
-                  SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: AppConstants.spacing6),
-                        // Pending Requests
-                        _buildPendingRequests(context, controller, isDark),
-                        const SizedBox(height: AppConstants.spacing6),
-                        // Today's Schedule
-                        _buildTodaysSchedule(context, controller, isDark),
-                        const SizedBox(height: AppConstants.spacing6),
-                        // Quick Actions
-                        _buildQuickActions(context, controller, isDark),
-                        const SizedBox(height: AppConstants.spacing6),
-                        // Analytics
-                        _buildAnalytics(context, controller, isDark),
-                        // Bottom spacing for nav bar
-                        const SizedBox(height: AppConstants.radiusCircular),
-                      ],
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    return GetBuilder<DoctorHomeController>(
+      id: DoctorHomeController.headerId,
+      builder: (c) => SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 12, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      DateFormat('EEEE, d MMM').format(DateTime.now()),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.muted,
+                      ),
                     ),
-                  ),
-                ],
+                    Text(
+                      c.greeting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.44,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            );
-          },
+              AppIconButton(
+                AppIcons.bell,
+                tooltip: c.hasUnreadNotifications
+                    ? 'Notifications, unread'.tr
+                    : 'Notifications'.tr,
+                onTap: c.onNotificationTap,
+                showDot: c.hasUnreadNotifications,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildHeader(
-    BuildContext context,
-    DoctorHomeController controller,
-    bool isDark,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.all(AppConstants.spacing5),
+class _Stats extends StatelessWidget {
+  const _Stats();
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: GetBuilder<DoctorHomeController>(
+              id: DoctorHomeController.visitsId,
+              builder: (c) => _StatCard(
+                icon: AppIcons.calendar,
+                label: 'Today'.tr,
+                value: c.visitsLoaded ? '${c.todayCount}' : '–',
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GetBuilder<DoctorHomeController>(
+              id: DoctorHomeController.visitsId,
+              builder: (c) => _StatCard(
+                icon: AppIcons.check,
+                color: AppColors.success,
+                label: 'Done'.tr,
+                value: c.visitsLoaded ? '${c.doneCount}' : '–',
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GetBuilder<DoctorHomeController>(
+              id: DoctorHomeController.billedId,
+              builder: (c) => _StatCard(
+                icon: AppIcons.rupee,
+                color: AppColors.orange,
+                label: 'Billed'.tr,
+                value: c.billedToday == null
+                    ? '–'
+                    : formatRupees(c.billedToday!),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final AppIcons icon;
+  final Color color;
+  final String label;
+  final String value;
+
+  const _StatCard({
+    required this.icon,
+    this.color = AppColors.primary,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
               children: [
+                AppIcon(icon, size: 18, color: color),
+                const SizedBox(width: 8),
                 Text(
-                  controller.currentDate,
-                  style: TextStyle(
-                    fontSize: AppConstants.body2Size,
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? Colors.grey.shade400
-                        : AppColors.onSurfaceVariant,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spacing1),
-                Text(
-                  controller.greeting,
-                  style: TextStyle(
-                    fontSize: AppConstants.h2Size,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF111518),
-                    height: 1.2,
+                    color: AppColors.muted,
                   ),
                 ),
               ],
             ),
           ),
-          // Notification Button and Profile Avatar
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 24,
+                height: 1.25,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextVisitCard extends StatelessWidget {
+  final DoctorHomeController controller;
+  final AppointmentRequest request;
+
+  const _NextVisitCard({required this.controller, required this.request});
+
+  String get _when {
+    final minutes = request.appointment.startAt
+        .difference(DateTime.now())
+        .inMinutes;
+    if (minutes <= 0) return 'NOW'.tr;
+    return minutes < 60
+        ? 'NEXT · IN @minutes MIN'.trParams({'minutes': '$minutes'})
+        : 'NEXT · @time'.trParams({
+            'time': formatTime(request.appointment.startAt),
+          });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      request.appointment.title.tr,
+      ?controller.nextDiagnosis,
+    ].join(' · ');
+    return AppHeroCard(
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _when,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.onPrimarySoft,
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
-              // Notification Button
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    controller.onNotificationTap();
-                  },
-                  borderRadius: BorderRadius.circular(AppConstants.radiusCircular),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceDark : Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.notifications_outlined,
-                          color: isDark ? Colors.white : const Color(0xFF111518),
-                          size: AppConstants.iconSizeMedium,
-                        ),
+              AppAvatar(
+                name: request.visitorName,
+                imageUrl: request.patient.avatarUrl,
+                background: Colors.white.withValues(alpha: 0.2),
+                foreground: Colors.white,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${request.visitorName} · '
+                      '${formatTime(request.appointment.startAt)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.25,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
-                      // Notification Badge
-                      if (controller.hasNotifications)
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          child: Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade500,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isDark ? AppColors.surfaceDark : Colors.white,
-                                width: 2,
-                              ),
-                            ),
+                    ),
+                    Text(
+                      details,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.tint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  'Open record'.tr,
+                  height: 44,
+                  style: AppButtonStyle.onTeal,
+                  onPressed: () =>
+                      controller.dashboard.openPatient(request.patient),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  'Start session'.tr,
+                  height: 44,
+                  style: AppButtonStyle.white,
+                  onPressed: () => controller.dashboard.startSession(request),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Requests extends StatelessWidget {
+  const _Requests();
+
+  @override
+  Widget build(BuildContext context) {
+    return GetBuilder<DoctorHomeController>(
+      id: DoctorHomeController.requestsId,
+      builder: (c) => AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppSectionTitle(
+              'Booking requests'.tr,
+              trailing: c.requests.isEmpty
+                  ? null
+                  : AppBadge(
+                      '@count new'.trParams({'count': '${c.requests.length}'}),
+                      tone: AppTone.amber,
+                    ),
+            ),
+            const SizedBox(height: 6),
+            if (c.requests.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'No requests are waiting for you.'.tr,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+              )
+            else
+              AppDividedColumn(
+                children: [
+                  for (final request in c.requests)
+                    _RequestRow(dashboard: c.dashboard, request: request),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RequestRow extends StatelessWidget {
+  final DoctorDashboardController dashboard;
+  final AppointmentRequest request;
+
+  const _RequestRow({required this.dashboard, required this.request});
+
+  @override
+  Widget build(BuildContext context) {
+    final visit = request.appointment;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: AppTappable(
+              onTap: () => dashboard.openVisit(request),
+              child: Row(
+                children: [
+                  AppAvatar(
+                    name: request.visitorName,
+                    imageUrl: request.patient.avatarUrl,
+                    size: 40,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          request.visitorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacing3),
-              // Profile Avatar
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withOpacity(0.2),
-                    width: 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child:
-                      controller.avatarUrl != null &&
-                          controller.avatarUrl!.isNotEmpty
-                      ? Image.network(
-                          controller.avatarUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              _buildDefaultAvatar(isDark),
-                        )
-                      : _buildDefaultAvatar(isDark),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDefaultAvatar(bool isDark) {
-    return Container(
-      color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-      child: Icon(
-        Icons.person,
-        color: isDark ? Colors.grey.shade400 : AppColors.onSurfaceVariant,
-      ),
-    );
-  }
-
-  Widget _buildPendingRequests(
-    BuildContext context,
-    DoctorHomeController controller,
-    bool isDark,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Pending Requests',
-                style: TextStyle(
-                  fontSize: AppConstants.h4Size,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF111518),
-                ),
-              ),
-              if (controller.hasPendingRequests)
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      controller.onViewAllRequestsTap();
-                    },
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusSmall,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppConstants.spacing2,
-                        vertical: AppConstants.spacing1,
-                      ),
-                      child: Text(
-                        'View All',
-                        style: TextStyle(
-                          fontSize: AppConstants.body2Size,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                        Text(
+                          '${formatVisitTime(visit)} · ${visit.title.tr}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacing3),
-          if (controller.hasPendingRequests)
-            GetBuilder<DoctorHomeController>(
-              id: DoctorHomeController.pendingRequestsId,
-              builder: (controller) {
-                final request = controller.pendingRequests.first;
-                return Column(
-                  children: [
-                    AppPendingRequestCard(
-                      patientName: request['patientName'] as String,
-                      treatmentType: request['treatmentType'] as String,
-                      dateTime: request['dateTime'] as String,
-                      patientAvatarUrl: request['avatarUrl'] as String?,
-                      isNew: request['isNew'] as bool? ?? false,
-                      isApproving: controller.isApproving,
-                      isDeclining: controller.isDeclining,
-                      onApprove: () => controller.onApproveRequest(request),
-                      onDecline: () => controller.onDeclineRequest(request),
-                    ),
-                    // Decline Dialog
-                    if (controller.showDeclineDialog)
-                      _buildDeclineDialog(context, controller, request, isDark),
-                  ],
-                );
-              },
-            )
-          else
-            _buildEmptyState(
-              context,
-              isDark,
-              icon: Icons.pending_actions_outlined,
-              title: 'No Pending Requests',
-              message: 'All appointment requests have been reviewed',
+                ],
+              ),
             ),
+          ),
+          const SizedBox(width: 12),
+          AppIconButton(
+            AppIcons.close,
+            tooltip: 'Reject @name'.trParams({'name': request.visitorName}),
+            size: 44,
+            iconSize: 20,
+            background: Colors.white,
+            color: AppColors.danger,
+            borderColor: AppColors.border,
+            onTap: () => dashboard.rejectRequest(request),
+          ),
+          const SizedBox(width: 8),
+          AppIconButton(
+            AppIcons.check,
+            tooltip: 'Accept @name'.trParams({'name': request.visitorName}),
+            size: 44,
+            iconSize: 20,
+            background: AppColors.primary,
+            color: Colors.white,
+            onTap: () => dashboard.acceptRequest(request),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildDeclineDialog(
-    BuildContext context,
-    DoctorHomeController controller,
-    Map<String, dynamic> request,
-    bool isDark,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(top: AppConstants.spacing4),
-      padding: const EdgeInsets.all(AppConstants.spacing4),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.red.shade900.withOpacity(0.1)
-            : Colors.red.shade50,
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-        border: Border.all(
-          color: isDark ? Colors.red.shade800 : Colors.red.shade200,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.warning,
-                size: AppConstants.iconSizeMedium,
-                color: isDark ? Colors.red.shade300 : Colors.red.shade800,
-              ),
-              const SizedBox(width: AppConstants.spacing2),
-              Text(
-                'Decline Appointment',
-                style: TextStyle(
-                  fontSize: AppConstants.body2Size,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.red.shade300 : Colors.red.shade800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacing3),
-          Text(
-            'Reason for declining',
-            style: TextStyle(
-              fontSize: AppConstants.captionSize,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.red.shade400 : Colors.red.shade700,
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacing2),
-          TextField(
-            onChanged: controller.onDeclineReasonChanged,
-            maxLines: 2,
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              color: isDark ? Colors.white : const Color(0xFF111518),
-            ),
-            decoration: InputDecoration(
-              hintText: 'E.g., Schedule conflict, out of office...',
-              hintStyle: TextStyle(
-                color: Colors.grey.shade400,
-              ),
-              filled: true,
-              fillColor: isDark ? const Color(0xFF111518) : Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.red.shade800 : Colors.red.shade200,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.red.shade800 : Colors.red.shade200,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppConstants.radiusSmall),
-                borderSide: BorderSide(
-                  color: Colors.red.shade500,
-                  width: 2,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacing3),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    controller.onCancelDecline();
-                  },
-                  child: Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontSize: AppConstants.body2Size,
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context) {
+    final dashboard = Get.find<DoctorDashboardController>();
+    final actions = [
+      (AppIcons.people, 'Add patient'.tr, dashboard.addPatient),
+      (AppIcons.walk, 'Walk-in'.tr, dashboard.bookVisit),
+      (AppIcons.receipt, 'New bill'.tr, dashboard.createBill),
+      (AppIcons.upload, 'Post'.tr, dashboard.newPost),
+      (AppIcons.block, 'Block time'.tr, dashboard.blockTime),
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (icon, label, onTap) in actions)
+          Expanded(
+            child: AppTappable(
+              onTap: () => onTap(),
+              semanticLabel: label,
+              child: Column(
+                children: [
+                  AppIconTile(icon, size: 52, radius: 16),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.25,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      color: AppColors.ink,
                     ),
                   ),
-                ),
+                ],
               ),
-              Expanded(
-                child: Material(
-                  color: Colors.red.shade600,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
-                  child: InkWell(
-                    onTap: controller.isDeclining
-                        ? null
-                        : () {
-                            HapticFeedback.mediumImpact();
-                            controller.onConfirmDecline(request);
-                          },
-                    borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppConstants.spacing2,
-                      ),
-                      alignment: Alignment.center,
-                      child: controller.isDeclining
-                          ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
-                                ),
-                              ),
-                            )
-                          : Text(
-                              'Confirm Decline',
-                              style: TextStyle(
-                                fontSize: AppConstants.body2Size,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTodaysSchedule(
-    BuildContext context,
-    DoctorHomeController controller,
-    bool isDark,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "Today's Schedule",
-            style: TextStyle(
-              fontSize: AppConstants.h4Size,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF111518),
             ),
           ),
-          const SizedBox(height: AppConstants.spacing4),
-          if (controller.hasTodaysSchedule)
-            ...controller.scheduleItems.map((item) {
-              return AppScheduleTimelineItem(
-                time: item['time'] as String,
-                patientInitials: item['patientInitials'] as String?,
-                patientName: item['patientName'] as String?,
-                treatmentType: item['treatmentType'] as String?,
-                isActive: item['isActive'] as bool? ?? false,
-                isBreak: item['isBreak'] as bool? ?? false,
-                breakLabel: item['breakLabel'] as String?,
-                isOnline: item['isOnline'] as bool? ?? false,
-                onTap: () => controller.onScheduleItemTap(item),
-              );
-            })
-          else
-            _buildEmptyState(
-              context,
-              isDark,
-              icon: Icons.calendar_today_outlined,
-              title: 'No Schedule',
-              message: 'You have no appointments scheduled for today',
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickActions(
-    BuildContext context,
-    DoctorHomeController controller,
-    bool isDark,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Quick Actions',
-            style: TextStyle(
-              fontSize: AppConstants.h4Size,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF111518),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacing4),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: AppConstants.spacing4,
-            crossAxisSpacing: AppConstants.spacing4,
-            childAspectRatio: 1.2,
-            children: controller.quickActions.map((action) {
-              return _buildQuickActionCard(
-                context,
-                action['icon'] as IconData,
-                action['label'] as String,
-                action['color'] as Color,
-                isDark,
-                () => controller.onQuickActionTap(action),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickActionCard(
-    BuildContext context,
-    IconData icon,
-    String label,
-    Color color,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    final bgColor = isDark ? AppColors.surfaceDark : Colors.white;
-    final borderColor = isDark ? Colors.grey.shade800 : Colors.transparent;
-    final iconBgColor = isDark
-        ? color.withOpacity(0.2)
-        : color.withOpacity(0.1);
-    final iconColor = isDark ? color.withOpacity(0.8) : color;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(AppConstants.radiusXLarge),
-        child: Container(
-          padding: const EdgeInsets.all(AppConstants.spacing4),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(AppConstants.radiusXLarge),
-            border: Border.all(color: borderColor),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppConstants.spacing2),
-                decoration: BoxDecoration(
-                  color: iconBgColor,
-                  borderRadius: BorderRadius.circular(
-                    AppConstants.radiusMedium,
-                  ),
-                ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: AppConstants.iconSizeLarge,
-                ),
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: AppConstants.body2Size,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF111518),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAnalytics(
-    BuildContext context,
-    DoctorHomeController controller,
-    bool isDark,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Analytics',
-            style: TextStyle(
-              fontSize: AppConstants.h4Size,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF111518),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacing4),
-          if (controller.hasAnalytics)
-            GetBuilder<DoctorHomeController>(
-              id: DoctorHomeController.analyticsId,
-              builder: (controller) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: controller.analytics.map((analytics) {
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                          right: AppConstants.spacing4,
-                        ),
-                        child: AppAnalyticsCard(
-                          label: analytics['label'] as String,
-                          value: analytics['value'] as String,
-                          secondaryValue: analytics['secondaryValue'] as String?,
-                          trend: analytics['trend'] as String?,
-                          isPositiveTrend:
-                              analytics['isPositiveTrend'] as bool? ?? true,
-                          valueColor: analytics['valueColor'] as Color?,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                );
-              },
-            )
-          else
-            _buildEmptyState(
-              context,
-              isDark,
-              icon: Icons.analytics_outlined,
-              title: 'No Analytics Data',
-              message: 'Analytics will appear here once you have appointments',
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(
-    BuildContext context,
-    bool isDark, {
-    required IconData icon,
-    required String title,
-    required String message,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacing8),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
-        borderRadius: BorderRadius.circular(AppConstants.radiusLarge),
-        border: Border.all(
-          color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 48,
-            color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
-          ),
-          const SizedBox(height: AppConstants.spacing4),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: AppConstants.h4Size,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF111518),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacing2),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppConstants.body2Size,
-              color: isDark
-                  ? Colors.grey.shade400
-                  : AppColors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

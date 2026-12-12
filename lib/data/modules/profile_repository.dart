@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../base_class/base_repository.dart';
+import '../models/user.dart' as app;
 import '../service/storage_service.dart';
 
 /// Repository for managing doctor profile data
@@ -60,6 +61,45 @@ class ProfileRepository extends BaseRepository {
     }
   }
 
+  /// Save the signed-in patient's own details, on the server and on the phone.
+  /// Fields left null keep their current value.
+  Future<app.User> savePatientDetails({
+    required String fullName,
+    required String phone,
+    int? age,
+    String? gender,
+    String? address,
+    String? avatarUrl,
+  }) async {
+    try {
+      final user = _storageService.getUser();
+      if (user == null) throw Exception('No signed-in user');
+      await _supabase.from('users').upsert({
+        'id': user.id,
+        'full_name': fullName,
+        'phone': phone,
+        'age': ?age,
+        'gender': ?gender,
+        'address': ?address,
+        'avatar_url': ?avatarUrl,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      final updated = user.copyWith(
+        fullName: fullName,
+        phone: phone,
+        age: age,
+        gender: gender,
+        address: address,
+        avatarUrl: avatarUrl,
+      );
+      await _storageService.setUser(updated);
+      return updated;
+    } catch (e) {
+      logE('Error saving patient details', error: e);
+      handleRepositoryError(e);
+    }
+  }
+
   /// Get doctor profile from Supabase
   Future<Map<String, dynamic>?> getDoctorProfile() async {
     try {
@@ -92,8 +132,7 @@ class ProfileRepository extends BaseRepository {
     }
   }
 
-  /// Save doctor profile to Supabase
-  /// Note: Additional fields (qualifications, specializations, etc.) are stored as JSON
+  /// Save the doctor's profile. Empty fields are stored as null.
   Future<void> saveDoctorProfile({
     required String fullName,
     String? avatarUrl,
@@ -112,61 +151,30 @@ class ProfileRepository extends BaseRepository {
       if (doctorId == null) {
         throw Exception('No doctor ID found in storage');
       }
-
-      logD('Saving doctor profile for: $doctorId');
-
-      // Prepare profile data
-      final profileData = <String, dynamic>{
-        'id': doctorId,
-        'full_name': fullName,
-        'email': email,
-        'phone': phone,
-        'avatar_url': avatarUrl,
-        // Store additional fields as JSON in a text field
-        // We'll use a JSONB column if available, or store as JSON string
-        // For now, we'll add these to a separate update
-      };
-
-      // Update the user record
-      await _supabase.from('users').upsert(profileData);
-
-      // Store additional profile fields in a JSON structure
-      // Since we don't have a separate doctor_profile table, we'll store
-      // additional data in a JSON field or extend the users table
-      // For now, let's try to store in a JSONB column if it exists
-      // Otherwise, we'll need to create a migration
-
-      // Try to update with additional fields if the column exists
-      final additionalData = <String, dynamic>{};
-      if (title != null) additionalData['title'] = title;
-      if (qualifications != null) additionalData['qualifications'] = qualifications;
-      if (specializations != null) additionalData['specializations'] = specializations;
-      if (yearsOfExperience != null) additionalData['years_of_experience'] = yearsOfExperience;
-      if (clinicName != null) additionalData['clinic_name'] = clinicName;
-      if (clinicAddress != null) additionalData['clinic_address'] = clinicAddress;
-      if (consultationFee != null) additionalData['consultation_fee'] = consultationFee;
-
-      // Add additional profile fields
-      // Note: Migration 202512280001_add_doctor_profile_fields.sql adds these columns
-      final updateData = <String, dynamic>{...profileData};
-      
-      if (title != null) updateData['title'] = title;
-      if (qualifications != null) updateData['qualifications'] = qualifications;
-      if (specializations != null) updateData['specializations'] = specializations;
-      if (yearsOfExperience != null) updateData['years_of_experience'] = yearsOfExperience;
-      if (clinicName != null) updateData['clinic_name'] = clinicName;
-      if (clinicAddress != null) updateData['clinic_address'] = clinicAddress;
-      if (consultationFee != null) updateData['consultation_fee'] = consultationFee;
-
-      // Update with all fields
-      await _supabase.from('users').upsert(updateData);
-
+      final row = await _supabase
+          .from('users')
+          .update({
+            'full_name': fullName,
+            'email': email,
+            'phone': phone,
+            'avatar_url': avatarUrl,
+            'title': title,
+            'qualifications': qualifications,
+            'specializations': specializations,
+            'years_of_experience': yearsOfExperience,
+            'clinic_name': clinicName,
+            'clinic_address': clinicAddress,
+            'consultation_fee': consultationFee,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', doctorId)
+          .select()
+          .single();
+      await _storageService.setUser(app.User.fromJson(row));
       logI('Doctor profile saved successfully');
     } catch (e) {
       logE('Error saving doctor profile', error: e);
       handleRepositoryError(e);
-      rethrow;
     }
   }
 }
-

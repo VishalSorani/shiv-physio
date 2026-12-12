@@ -12,6 +12,8 @@ class StorageService {
   static const String _tokenKey = '@storage_Key';
   static const String _userDataKey = '@user_Data';
   static const String _billReportSettingsKey = '@bill_report_settings';
+  static const String _savedPostsKey = '@saved_posts';
+  static const String _languageKey = '@language';
 
   StorageService(this._storageProvider);
 
@@ -53,6 +55,21 @@ class StorageService {
     final userData = _storageProvider.read<Map<String, dynamic>>(_userDataKey);
     return userData != null;
   }
+
+  /// Ids of the clinic posts saved on this phone.
+  Set<String> getSavedPosts() {
+    final ids = _storageProvider.read<List<dynamic>>(_savedPostsKey);
+    return {...?ids?.map((id) => id.toString())};
+  }
+
+  Future<void> setSavedPosts(Set<String> ids) =>
+      _storageProvider.write(_savedPostsKey, ids.toList());
+
+  /// Code of the language chosen on this phone, or null.
+  String? getLanguage() => _storageProvider.read<String>(_languageKey);
+
+  Future<void> setLanguage(String code) =>
+      _storageProvider.write(_languageKey, code);
 
   /// Clears user data from storage
   Future<void> clearUser() async {

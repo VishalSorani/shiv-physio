@@ -1,51 +1,70 @@
 import 'package:flutter/material.dart';
 
-/// App color palette following SafeCircle UI/UX Spec
+/// App colour palette (teal + peach).
 class AppColors {
-  // Primary Colors
-  static const Color primary = Color(0xFF2094F3); // Blue - Trust, Safety
-  static const Color primaryLight = Color(0xFF64B5F6);
-  static const Color primaryDark = Color(0xFF1976D2);
+  AppColors._();
 
-  // Accent Colors
-  static const Color accent = Color(0xFF4CAF50); // Green - Safe, Active
-  static const Color accentLight = Color(0xFF81C784);
-  static const Color accentDark = Color(0xFF388E3C);
+  // Brand
+  static const Color primary = Color(0xFF0F4C5C);
+  static const Color primaryLight = Color(0xFF2A6372);
+  static const Color primaryDark = Color(0xFF0B3A46);
+  static const Color primarySoft = Color(0xFF1C5666);
+  static const Color peach = Color(0xFFFFC285);
+  static const Color onPeach = Color(0xFF5C3A12);
 
-  // Semantic Colors
-  static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFFFC107);
-  static const Color danger = Color(0xFFFF5252);
-  static const Color info = Color(0xFF2196F3);
+  // Accent (kept for existing call sites)
+  static const Color accent = peach;
+  static const Color accentLight = Color(0xFFFCEBDD);
+  static const Color accentDark = Color(0xFFB4501A);
 
-  // Neutral Colors
+  // Text
+  static const Color ink = Color(0xFF0E2229);
+  static const Color body = Color(0xFF44575D);
+  static const Color muted = Color(0xFF54666C);
+  static const Color disabled = Color(0xFF7A8A90);
+
+  // Surfaces
   static const Color background = Color(0xFFFFFFFF);
-  static const Color surface = Color(0xFFF5F5F5);
-  static const Color surfaceVariant = Color(0xFFE0E0E0);
-  static const Color onSurface = Color(0xFF212121);
-  static const Color onSurfaceVariant = Color(0xFF757575);
+  static const Color canvas = Color(0xFFF3F6F7);
+  static const Color surface = canvas;
+  static const Color surfaceVariant = track;
+  static const Color tint = Color(0xFFE3EEF0);
+  static const Color avatar = Color(0xFFCCE1E6);
+  static const Color neutral = Color(0xFFEBF0F1);
+  static const Color track = Color(0xFFE1E8EA);
+  static const Color border = Color(0xFFE2E9EB);
+  static const Color dashed = Color(0xFF9DBAC1);
+  static const Color outline = Color(0xFFB6C5CA);
+  static const Color switchOff = Color(0xFFC8D3D7);
 
-  // App backgrounds (used by Splash and other marketing-style screens)
-  static const Color backgroundLight = Color(0xFFF5F7F8);
-  static const Color backgroundDark = Color(0xFF101A22);
+  // Text on the teal surfaces
+  static const Color onPrimarySoft = Color(0xFFC5D9DE);
+  static const Color onPrimaryMuted = Color(0xFFA6C3CA);
 
-  // Splash card surfaces
-  static const Color splashCardDark = Color(0xFF1A2630);
-  static const Color splashCardDarkStart = Color(0xFF1E2A35);
+  // Dark media surfaces (feed, video covers)
+  static const Color media = Color(0xFF173E48);
+  static const Color mediaAlt = Color(0xFF24505C);
+  static const Color mediaDark = Color(0xFF0B2229);
 
-  // Dashboard surfaces
-  static const Color surfaceDark = Color(0xFF1C2B36);
+  // Semantic
+  static const Color success = Color(0xFF1E7B3A);
+  static const Color successBg = Color(0xFFE3F3E7);
+  static const Color warning = Color(0xFF8A5A00);
+  static const Color warningBg = Color(0xFFFFF1D1);
+  static const Color danger = Color(0xFFB42318);
+  static const Color dangerBg = Color(0xFFFDE8E6);
+  static const Color orange = Color(0xFFB4501A);
+  static const Color orangeBg = Color(0xFFFCEBDD);
+  static const Color info = primary;
 
-  // Privacy Mode
-  static const Color privacyPurple = Color(0xFF9C27B0);
-  static const Color privacyLight = Color(0xFFBA68C8);
-
-  // Emergency
-  static const Color sosDanger = Color(0xFFFF1744);
-  static const Color sosBackground = Color(0xFFFFEBEE);
-
-  // Text Colors
-  static const Color textPrimary = onSurface;
-  static const Color textSecondary = onSurfaceVariant;
+  // Aliases used by older screens
+  static const Color onSurface = ink;
+  static const Color onSurfaceVariant = muted;
+  static const Color backgroundLight = canvas;
+  static const Color backgroundDark = mediaDark;
+  static const Color surfaceDark = media;
+  static const Color privacyPurple = primaryLight;
+  static const Color textPrimary = ink;
+  static const Color textSecondary = muted;
   static const Color textOnPrimary = Colors.white;
 }

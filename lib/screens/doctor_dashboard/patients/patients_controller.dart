@@ -1,184 +1,130 @@
-import '../../../data/base_class/base_controller.dart';
-import '../../../data/modules/patients_repository.dart';
-import '../../../data/models/patient_display.dart';
-import '../../../widgets/app_snackbar.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+
+import '/data/base_class/base_controller.dart';
+import '/data/models/patient_display.dart';
+import '/data/modules/patients_repository.dart';
+
+/// Searchable patient list that loads more while scrolling. Used by the
+/// Patients tab and by the page that picks a patient.
 class PatientManagementController extends BaseController {
-  static const String contentId = 'patients_content';
-  static const String searchId = 'patients_search';
+  static const String countId = 'patients_count';
+  static const String filterId = 'patients_filter';
   static const String listId = 'patients_list';
-  static const String paginationId = 'patients_pagination';
+
+  static const int _pageSize = 25;
 
   final PatientsRepository _patientsRepository;
 
   PatientManagementController(this._patientsRepository);
 
-  // Loading state
-  bool _isLoading = false;
-  bool get isLoading => _isLoading;
+  final TextEditingController searchController = TextEditingController();
+  Timer? _searchDelay;
 
-  // Search state
-  String _searchQuery = '';
-  String get searchQuery => _searchQuery;
+  PatientFilter _filter = PatientFilter.all;
+  PatientFilter get filter => _filter;
 
-  // Pagination state
-  int _currentPage = 1;
-  int get currentPage => _currentPage;
-  int _totalPatients = 0;
-  int get totalPatients => _totalPatients;
-  static const int _pageSize = 10;
-  int get totalPages => (_totalPatients / _pageSize).ceil();
-  bool get hasMorePages => _currentPage < totalPages;
-
-  // Patients list
   List<PatientDisplay> _patients = [];
   List<PatientDisplay> get patients => _patients;
 
-  /// Load patients from Supabase
-  Future<void> loadPatients({bool showLoading = true}) async {
-    await handleAsyncOperation(() async {
-      if (showLoading) {
-        _isLoading = true;
-        update([contentId]);
-      }
+  int? _total;
+  int? get total => _total;
 
-      try {
-        // Get total count
-        _totalPatients = await _patientsRepository.getPatientsCount(
-          searchQuery: _searchQuery.isEmpty ? null : _searchQuery,
-        );
+  int _page = 0;
+  bool _hasMore = true;
+  bool get hasMore => _hasMore;
+  bool _isLoading = true;
+  @override
+  bool get isLoading => _isLoading;
+  bool _failed = false;
+  bool get failed => _failed;
 
-        // Get patients for current page
-        final fetchedPatients = await _patientsRepository.getPatients(
-          page: _currentPage,
-          limit: _pageSize,
-          searchQuery: _searchQuery.isEmpty ? null : _searchQuery,
-        );
-
-        _patients = fetchedPatients;
-        update([listId, paginationId]);
-      } finally {
-        if (showLoading) {
-          _isLoading = false;
-          update([contentId]);
-        }
-      }
-    }, showLoadingIndicator: false);
-    update([listId, paginationId]);
-  }
-
-  /// Refresh patients (for pull-to-refresh)
-  Future<void> refreshPatients() async {
-    await loadPatients(showLoading: false);
-  }
-
-  /// Permanently delete a patient, then reload the current page.
-  Future<void> deletePatient(PatientDisplay patient) async {
-    await handleAsyncOperation(() async {
-      await _patientsRepository.deletePatient(patient.patient.id);
-    });
-
-    // Step back a page if this was the last patient on it
-    final remainingOnPage = _patients.length - 1;
-    if (remainingOnPage <= 0 && _currentPage > 1) {
-      _currentPage--;
-    }
-    await loadPatients(showLoading: false);
-
-    trackAnalyticsEvent('patient_deleted');
-    AppSnackBar.success(
-      title: 'Patient deleted',
-      message: '${patient.patient.fullName ?? 'Patient'} has been removed',
-    );
-  }
-
-  /// Update search query and reload
-  void onSearchChanged(String query) {
-    if (_searchQuery != query) {
-      _searchQuery = query;
-      _currentPage = 1; // Reset to first page on search
-      update([searchId]);
-      loadPatients();
-    }
-  }
-
-  /// Navigate to next page
-  Future<void> onNextPage() async {
-    if (hasMorePages) {
-      _currentPage++;
-      await loadPatients();
-    }
-  }
-
-  /// Navigate to previous page
-  Future<void> onPreviousPage() async {
-    if (_currentPage > 1) {
-      _currentPage--;
-      await loadPatients();
-    }
-  }
-
-  /// Navigate to specific page
-  Future<void> onPageTap(int page) async {
-    if (page >= 1 && page <= totalPages && page != _currentPage) {
-      _currentPage = page;
-      await loadPatients();
-    }
-  }
-
-  /// Get page numbers to display in pagination
-  List<int?> getPageNumbers() {
-    final pages = <int?>[];
-    final total = totalPages;
-
-    if (total <= 7) {
-      // Show all pages if 7 or fewer
-      for (int i = 1; i <= total; i++) {
-        pages.add(i);
-      }
-    } else {
-      // Show first page
-      pages.add(1);
-
-      if (_currentPage <= 3) {
-        // Near the start
-        for (int i = 2; i <= 4; i++) {
-          pages.add(i);
-        }
-        pages.add(null); // Ellipsis
-        pages.add(total);
-      } else if (_currentPage >= total - 2) {
-        // Near the end
-        pages.add(null); // Ellipsis
-        for (int i = total - 3; i <= total; i++) {
-          pages.add(i);
-        }
-      } else {
-        // In the middle
-        pages.add(null); // Ellipsis
-        for (int i = _currentPage - 1; i <= _currentPage + 1; i++) {
-          pages.add(i);
-        }
-        pages.add(null); // Ellipsis
-        pages.add(total);
-      }
-    }
-
-    return pages;
-  }
+  /// Bumped by every new search, so late answers to an old one are dropped.
+  int _request = 0;
 
   @override
   void onInit() {
     super.onInit();
-    loadPatients();
+    trackScreenView('doctor_patients_screen');
+    refreshPatients();
+  }
+
+  @override
+  void onClose() {
+    _searchDelay?.cancel();
+    searchController.dispose();
+    super.onClose();
+  }
+
+  /// Load the first page again.
+  Future<void> refreshPatients() => _load(restart: true);
+
+  Future<void> retry() {
+    _failed = false;
+    _isLoading = true;
+    update([listId]);
+    return refreshPatients();
+  }
+
+  /// Called when the end of the list comes into view.
+  void loadMore() {
+    if (_hasMore && !_isLoading && !_failed) _load(restart: false);
+  }
+
+  Future<void> _load({required bool restart}) async {
+    final request = ++_request;
+    final page = restart ? 1 : _page + 1;
+    _isLoading = true;
+    try {
+      final query = searchController.text.trim();
+      final items = await _patientsRepository.getPatients(
+        page: page,
+        limit: _pageSize,
+        searchQuery: query,
+        filter: _filter,
+      );
+      final total = restart
+          ? await _patientsRepository.getPatientsCount(
+              searchQuery: query,
+              filter: _filter,
+            )
+          : _total;
+      if (request != _request || isClosed) return;
+      _patients = restart ? items : [..._patients, ...items];
+      _page = page;
+      _hasMore = items.length == _pageSize;
+      _total = total;
+      _failed = false;
+    } catch (_) {
+      if (request != _request || isClosed) return;
+      _failed = true; // Logged by the repository
+    }
+    _isLoading = false;
+    update([listId, countId]);
+  }
+
+  void onSearchChanged(String _) {
+    _searchDelay?.cancel();
+    _searchDelay = Timer(const Duration(milliseconds: 350), _restart);
+  }
+
+  void onFilterChanged(int index) {
+    _filter = PatientFilter.values[index];
+    update([filterId]);
+    _restart();
+  }
+
+  void _restart() {
+    _patients = [];
+    _isLoading = true;
+    update([listId]);
+    refreshPatients();
   }
 
   @override
   void handleNetworkChange(bool isConnected) {
-    // ignore: discarded_futures
     handleNetworkChangeDefault(isConnected);
-    if (isConnected) {
-      loadPatients();
-    }
+    if (isConnected) refreshPatients();
   }
 }
