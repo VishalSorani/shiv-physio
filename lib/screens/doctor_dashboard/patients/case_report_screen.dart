@@ -14,7 +14,8 @@ import '/widgets/app_kit.dart';
 import '/widgets/app_snackbar.dart';
 
 /// Case report of one patient: details, plan, attendance, notes and
-/// exercises, as a PDF to share or print.
+/// exercises, as a PDF to share or print. Always in English, like the PDF,
+/// whatever the app language.
 class CaseReportScreen extends StatefulWidget {
   final User patient;
   final List<Appointment> visits;
@@ -135,23 +136,23 @@ class _CaseReportScreenState extends State<CaseReportScreen> {
   }
 
   void _showError() => AppSnackBar.error(
-    title: 'Could not create the report'.tr,
-    message: 'Please try again.'.tr,
+    title: 'Could not create the report',
+    message: 'Please try again.',
   );
 
   @override
   Widget build(BuildContext context) {
     final options = [
-      ('Session notes'.tr, _sessionNotes, () => _sessionNotes = !_sessionNotes),
-      ('Exercises'.tr, _exercises, () => _exercises = !_exercises),
-      ('Private notes'.tr, _privateNotes, () => _privateNotes = !_privateNotes),
+      ('Session notes', _sessionNotes, () => _sessionNotes = !_sessionNotes),
+      ('Exercises', _exercises, () => _exercises = !_exercises),
+      ('Private notes', _privateNotes, () => _privateNotes = !_privateNotes),
     ];
     return Scaffold(
       appBar: AppPageHeader(
-        title: 'Case report'.tr,
+        title: 'Case report',
         subtitle: widget.patient.fullName,
         actions: [
-          AppIconButton(AppIcons.printer, tooltip: 'Print'.tr, onTap: _print),
+          AppIconButton(AppIcons.printer, tooltip: 'Print', onTap: _print),
         ],
       ),
       body: Column(
@@ -191,8 +192,8 @@ class _CaseReportScreenState extends State<CaseReportScreen> {
                     ),
                     loadingWidget: const AppLoading(),
                     onError: (_, _) => AppEmptyState(
-                      title: 'Could not create the report'.tr,
-                      message: 'Go back and try again.'.tr,
+                      title: 'Could not create the report',
+                      message: 'Go back and try again.',
                     ),
                   ),
           ),
@@ -200,7 +201,7 @@ class _CaseReportScreenState extends State<CaseReportScreen> {
       ),
       bottomNavigationBar: AppBottomBar(
         child: AppButton(
-          'Share PDF'.tr,
+          'Share PDF',
           icon: AppIcons.share,
           onPressed: _ready ? _share : null,
         ),

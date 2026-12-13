@@ -55,7 +55,7 @@ class ClinicController extends BaseController {
   }
 
   void onCallTap() => callPhone(_doctor!.phone!);
-  void onMapTap() => openMap(_doctor!.clinicAddress!);
+  void onMapTap() => openClinicMap();
   void onMessageTap() => Get.find<HomeController>().onChatTap();
   void onBookTap() => Get.find<HomeController>().onBookTap();
 

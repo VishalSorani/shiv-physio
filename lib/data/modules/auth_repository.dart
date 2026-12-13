@@ -73,6 +73,7 @@ class AuthRepository extends BaseRepository {
         await PushNotificationService.instance.registerUser(currentUser.uid);
 
         await _storageService.setUser(user);
+        if (user.isDoctor) await refreshClinicDoctorId();
         return user.isDoctor;
       }
 
@@ -130,6 +131,7 @@ class AuthRepository extends BaseRepository {
       await PushNotificationService.instance.registerUser(firebaseUser.uid);
 
       await _storageService.setUser(user);
+      if (user.isDoctor) await refreshClinicDoctorId();
       return user.isDoctor;
     } on GoogleSignInException catch (e, stackTrace) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
@@ -157,6 +159,18 @@ class AuthRepository extends BaseRepository {
   /// Plan B1:
   /// - `public.users.id` is TEXT and stores the Firebase UID
   /// - `public.users` allows anon reads/writes
+  /// Remembers the clinic's main doctor, whose bookings, timings and
+  /// patients every doctor account works on. On failure the logged-in
+  /// doctor's own id is used, which is right for the main doctor.
+  Future<void> refreshClinicDoctorId() async {
+    try {
+      final id = (await _supabase.rpc('get_doctor_id'))?.toString() ?? '';
+      if (id.isNotEmpty) await _storageService.setClinicDoctorId(id);
+    } catch (e) {
+      logE('Error fetching the clinic doctor', error: e);
+    }
+  }
+
   Future<model.User> _ensureSupabaseUserAndGetUser({
     required String firebaseUid,
     required String? email,

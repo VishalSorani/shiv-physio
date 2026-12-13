@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '/core/constants/app_constants.dart';
 import '/widgets/app_snackbar.dart';
 import 'external_url.dart';
 
@@ -14,14 +15,9 @@ Future<void> callPhone(String phone) async {
   await _open(() => launchUrl(uri), 'Could not open the phone app'.tr);
 }
 
-/// Opens the address in the maps app.
-Future<void> openMap(String address) => _open(
-  () => launchExternalHttpUrl(
-    Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': address,
-    }).toString(),
-  ),
+/// Opens the clinic's pin in the maps app.
+Future<void> openClinicMap() => _open(
+  () => launchExternalHttpUrl(AppConstants.clinicMapUrl),
   'Could not open maps'.tr,
 );
 

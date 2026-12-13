@@ -101,13 +101,15 @@ class _Brand extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const AppIconTile(
-          AppIcons.pulse,
-          size: 48,
-          iconSize: 28,
-          radius: 16,
-          background: AppColors.peach,
-          color: AppColors.ink,
+        Container(
+          width: 48,
+          height: 48,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Image.asset('assets/images/applogo.png'),
         ),
         const SizedBox(width: 12),
         Expanded(

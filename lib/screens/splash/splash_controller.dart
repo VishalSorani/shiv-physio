@@ -180,6 +180,11 @@ class SplashController extends BaseController with GetTickerProviderStateMixin {
 
         // User is logged in, navigate to appropriate dashboard
         if (user.isDoctor) {
+          // In case the clinic's main doctor changed since the last login
+          await Get.find<AuthRepository>().refreshClinicDoctorId().timeout(
+            const Duration(seconds: 5),
+            onTimeout: () {},
+          );
           navigationService.offAllToRoute(
             DoctorDashboardScreen.doctorDashboardScreen,
             requireNetwork: false,

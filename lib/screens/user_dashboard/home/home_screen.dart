@@ -167,8 +167,6 @@ class _NextVisitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final start = appointment.localStart;
     final confirmed = appointment.status == AppointmentStatus.confirmed;
-    final hasAddress =
-        controller.doctor?.clinicAddress?.trim().isNotEmpty ?? false;
     return AppHeroCard(
       radius: 26,
       child: Column(
@@ -262,18 +260,16 @@ class _NextVisitCard extends StatelessWidget {
                   onPressed: controller.onRescheduleTap,
                 ),
               ),
-              if (hasAddress) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppButton(
-                    'Directions'.tr,
-                    height: 44,
-                    style: AppButtonStyle.white,
-                    icon: AppIcons.pin,
-                    onPressed: controller.onDirectionsTap,
-                  ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  'Directions'.tr,
+                  height: 44,
+                  style: AppButtonStyle.white,
+                  icon: AppIcons.pin,
+                  onPressed: controller.onDirectionsTap,
                 ),
-              ],
+              ),
             ],
           ),
         ],

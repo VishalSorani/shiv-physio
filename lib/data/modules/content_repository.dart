@@ -16,11 +16,8 @@ class ContentRepository extends BaseRepository {
   }) : _supabase = supabase,
        _storageService = storageService;
 
-  /// Get current doctor ID from storage
-  String? _getDoctorId() {
-    final user = _storageService.getUser();
-    return user?.id;
-  }
+  /// The clinic's main doctor, also when another doctor account is logged in.
+  String? _getDoctorId() => _storageService.getClinicDoctorId();
 
   /// Get all content items for the doctor
   /// Includes drafts; patients only get published posts.

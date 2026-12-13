@@ -14,6 +14,7 @@ class StorageService {
   static const String _billReportSettingsKey = '@bill_report_settings';
   static const String _savedPostsKey = '@saved_posts';
   static const String _languageKey = '@language';
+  static const String _clinicDoctorKey = '@clinic_doctor_id';
 
   StorageService(this._storageProvider);
 
@@ -37,6 +38,18 @@ class StorageService {
     logger('getUser: $userData');
     return User.fromJson(userData);
   }
+
+  /// The clinic's main doctor: bookings, timings, patients and posts all
+  /// belong to this id. A clinic can have more doctor accounts, and every
+  /// one of them works on the main doctor's clinic. Falls back to the
+  /// logged-in user, which is right for the main doctor.
+  String? getClinicDoctorId() {
+    final id = _storageProvider.read<String>(_clinicDoctorKey);
+    return (id == null || id.isEmpty) ? getUser()?.id : id;
+  }
+
+  Future<void> setClinicDoctorId(String id) =>
+      _storageProvider.write(_clinicDoctorKey, id);
 
   /// Last-used doctor/clinic details and fee for the bill report generator
   Map<String, dynamic>? getBillReportSettings() {
@@ -74,6 +87,7 @@ class StorageService {
   /// Clears user data from storage
   Future<void> clearUser() async {
     await _storageProvider.delete(_userDataKey);
+    await _storageProvider.delete(_clinicDoctorKey);
     logger('clearUser');
   }
 

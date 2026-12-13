@@ -32,11 +32,8 @@ class AppointmentsRepository extends BaseRepository {
     }
   }
 
-  /// Get current doctor ID from storage
-  String? _getDoctorId() {
-    final user = _storageService.getUser();
-    return user?.id;
-  }
+  /// The clinic's main doctor, also when another doctor account is logged in.
+  String? _getDoctorId() => _storageService.getClinicDoctorId();
 
   /// Get all appointment requests for the doctor
   /// Filters by status: pending, confirmed, completed, cancelled

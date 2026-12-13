@@ -16,11 +16,8 @@ class AvailabilityRepository extends BaseRepository {
   }) : _supabase = supabase,
        _storageService = storageService;
 
-  /// Get current doctor ID from storage
-  String? _getDoctorId() {
-    final user = _storageService.getUser();
-    return user?.id;
-  }
+  /// The clinic's main doctor, also when another doctor account is logged in.
+  String? _getDoctorId() => _storageService.getClinicDoctorId();
 
   /// Fetch all availability windows for the current doctor
   Future<List<DoctorAvailabilityWindow>> getAvailabilityWindows() async {

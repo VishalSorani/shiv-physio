@@ -187,8 +187,7 @@ class _ClinicCard extends StatelessWidget {
     final actions = [
       if (has(doctor.phone)) (AppIcons.phone, 'Call'.tr, controller.onCallTap),
       (AppIcons.chat, 'Chat'.tr, controller.onMessageTap),
-      if (has(doctor.clinicAddress))
-        (AppIcons.pin, 'Map'.tr, controller.onMapTap),
+      (AppIcons.pin, 'Map'.tr, controller.onMapTap),
     ];
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

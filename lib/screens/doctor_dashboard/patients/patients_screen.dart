@@ -84,24 +84,51 @@ class PatientManagementScreen
 }
 
 /// Page to choose one patient. Pops with the [User].
-class PatientPickerScreen extends StatelessWidget {
+class PatientPickerScreen extends StatefulWidget {
   const PatientPickerScreen({super.key});
 
   static const String _tag = 'patient_picker';
 
-  static Future<User?> open() => Get.to<User>(
-    () => const PatientPickerScreen(),
-    binding: BindingsBuilder(
-      () => Get.put(
-        PatientManagementController(Get.find<PatientsRepository>()),
-        tag: _tag,
-      ),
-    ),
-  )!;
+  static Future<User?> open() =>
+      Get.to<User>(() => const PatientPickerScreen())!;
+
+  @override
+  State<PatientPickerScreen> createState() => _PatientPickerScreenState();
+}
+
+/// The page owns its list controller: made when it opens, removed when it
+/// closes. (A route binding could be gone by the first build, which left
+/// the page blank.)
+class _PatientPickerScreenState extends State<PatientPickerScreen> {
+  late final PatientManagementController controller = _create();
+
+  static PatientManagementController _create() {
+    const tag = PatientPickerScreen._tag;
+    // An old picker that was never cleaned up would be reused by Get.put
+    if (Get.isRegistered<PatientManagementController>(tag: tag)) {
+      Get.delete<PatientManagementController>(tag: tag, force: true);
+    }
+    return Get.put(
+      PatientManagementController(Get.find<PatientsRepository>()),
+      tag: tag,
+    );
+  }
+
+  @override
+  void dispose() {
+    const tag = PatientPickerScreen._tag;
+    if (Get.isRegistered<PatientManagementController>(tag: tag) &&
+        identical(
+          Get.find<PatientManagementController>(tag: tag),
+          controller,
+        )) {
+      Get.delete<PatientManagementController>(tag: tag, force: true);
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final controller = Get.find<PatientManagementController>(tag: _tag);
     return Scaffold(
       appBar: AppPageHeader(title: 'Choose patient'.tr),
       body: Column(
@@ -117,7 +144,7 @@ class PatientPickerScreen extends StatelessWidget {
           Expanded(
             child: _PatientList(
               controller: controller,
-              tag: _tag,
+              tag: PatientPickerScreen._tag,
               bottomPadding: 24,
               onTap: (patient) => Get.back(result: patient),
             ),

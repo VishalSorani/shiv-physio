@@ -169,7 +169,7 @@ class HomeController extends BaseController {
   void onRescheduleTap() =>
       _dashboard.openBooking(Get.context!, reschedule: _nextAppointment);
 
-  void onDirectionsTap() => openMap(_doctor!.clinicAddress!);
+  void onDirectionsTap() => openClinicMap();
 
   void onBillsTap() =>
       Get.to(() => const MyBillsScreen(), binding: MyBillsBinding());

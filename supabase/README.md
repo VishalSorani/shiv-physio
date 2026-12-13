@@ -1,6 +1,6 @@
 # Supabase (Database)
 
-This folder contains SQL migrations for the Shiv Physio App (single-doctor physiotherapy clinic).
+This folder contains SQL migrations for the Shiv Physio App (physiotherapy clinic).
 
 ## Apply migrations
 
@@ -12,7 +12,7 @@ You can apply [`supabase/migrations/202512270001_init.sql`](migrations/202512270
 ## What the migration includes
 
 - `users` linked to `auth.users` (Google sign-in)
-- Single doctor enforced via `users.is_doctor`
+- Doctors marked by `users.is_doctor`, one main doctor by `users.is_main_doctor`
 - `appointments` with pending approval flow + no overlap constraint
 - Doctor-managed availability windows + time off
 - Slot generation function `public.get_available_slots(...)`
@@ -20,17 +20,19 @@ You can apply [`supabase/migrations/202512270001_init.sql`](migrations/202512270
 - RLS policies for all tables
 - Optional Supabase Storage bucket + policies for videos (`videos` bucket)
 
-## Bootstrap the doctor
+## Doctors
 
-To set the single doctor, update exactly one profile row (run via **service role / SQL editor**):
+The clinic can have more than one doctor account (migration
+`202612130002_allow_multiple_doctors.sql`). They all work on the same clinic:
+bookings, timings, patients and posts belong to the **main doctor**
+(`users.is_main_doctor`, returned by `public.get_doctor_id()`).
+
+Make an account a doctor (SQL editor; the person signs out and in again):
 
 ```sql
-update public.users
-set is_doctor = true
-where id = '<doctor-auth-user-uuid>';
+update public.users set is_doctor = true where email = 'someone@gmail.com';
 ```
 
-Because of a partial unique index, only one row can have `is_doctor = true`.
-
-
-
+Also add their Firebase UID to `isDoctor()` in `storage.rules` and publish it,
+so they can upload files. Chats and push notifications still go to the main
+doctor only.

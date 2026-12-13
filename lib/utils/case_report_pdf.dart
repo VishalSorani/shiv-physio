@@ -4,13 +4,13 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../data/models/appointment.dart';
 import '../data/models/enums.dart';
 import '../data/models/exercise.dart';
 import '../data/models/treatment_plan.dart';
 import '../data/models/user.dart';
+import 'gujarati_romanizer.dart';
 
 /// Everything that goes into a patient's case report.
 class CaseReportData {
@@ -65,7 +65,8 @@ class CaseReportData {
         ..sort((a, b) => a.startAt.compareTo(b.startAt));
 }
 
-/// A4 case report of one patient, in English like the bill.
+/// A4 case report of one patient, always in English like the bill. Text
+/// typed in Gujarati is written in English letters (see [GujaratiRomanizer]).
 class CaseReportPdf {
   CaseReportPdf._();
 
@@ -80,8 +81,6 @@ class CaseReportPdf {
   static pw.Font? _medium;
   static pw.Font? _bold;
   static pw.Font? _serif;
-  static pw.Font? _gujarati;
-  static bool _triedGujarati = false;
 
   static Future<void> _loadFonts() async {
     _regular ??= pw.Font.ttf(
@@ -96,18 +95,10 @@ class CaseReportPdf {
     _serif ??= pw.Font.ttf(
       await rootBundle.load('assets/fonts/DMSerifDisplay-Regular.ttf'),
     );
-    // Letters for Gujarati names or notes; needs the internet the first time
-    if (!_triedGujarati) {
-      _triedGujarati = true;
-      try {
-        _gujarati = await PdfGoogleFonts.notoSansGujaratiRegular().timeout(
-          const Duration(seconds: 8),
-        );
-      } catch (_) {
-        _gujarati = null;
-      }
-    }
   }
+
+  /// Text from the records, in English letters.
+  static String _en(String? text) => GujaratiRomanizer.romanize(text ?? '');
 
   // The report is in English, so its dates are too, whatever the app language
   static final _date = DateFormat('d MMM yyyy', 'en_US');
@@ -116,7 +107,7 @@ class CaseReportPdf {
 
   /// e.g. `Case_Report_ARVIND_BHAI_13-12-2026.pdf`
   static String fileName(User patient) {
-    final name = (patient.fullName ?? 'Patient')
+    final name = _en(patient.fullName ?? 'Patient')
         .trim()
         .toUpperCase()
         .replaceAll(RegExp(r'[^A-Z0-9]+'), '_');
@@ -129,17 +120,15 @@ class CaseReportPdf {
     PdfPageFormat format = PdfPageFormat.a4,
   }) async {
     await _loadFonts();
-    final fallback = [?_gujarati];
     final doc = pw.Document(
       title: 'Physiotherapy Case Report',
-      author: data.doctorName,
-      creator: data.clinicName,
+      author: _en(data.doctorName),
+      creator: _en(data.clinicName),
     );
     final theme =
         pw.ThemeData.withFont(
           base: _regular!,
           bold: _bold!,
-          fontFallback: fallback,
         ).copyWith(
           defaultTextStyle: pw.TextStyle(
             font: _regular,
@@ -147,7 +136,6 @@ class CaseReportPdf {
             fontSize: 9.5,
             color: _ink,
             lineSpacing: 2,
-            fontFallback: fallback,
           ),
         );
     doc.addPage(
@@ -169,7 +157,7 @@ class CaseReportPdf {
                   border: pw.Border(bottom: pw.BorderSide(color: _line)),
                 ),
                 child: pw.Text(
-                  'Case report · ${data.patient.fullName ?? 'Patient'}',
+                  'Case report · ${_en(data.patient.fullName ?? 'Patient')}',
                   style: pw.TextStyle(
                     font: _medium,
                     color: _muted,
@@ -183,7 +171,7 @@ class CaseReportPdf {
             children: [
               pw.Expanded(
                 child: pw.Text(
-                  '${data.clinicName} · Report date ${_d(DateTime.now())}',
+                  '${_en(data.clinicName)} · Report date ${_d(DateTime.now())}',
                   style: const pw.TextStyle(color: _muted, fontSize: 7.5),
                 ),
               ),
@@ -213,12 +201,12 @@ class CaseReportPdf {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  d.doctorName,
+                  _en(d.doctorName),
                   style: pw.TextStyle(font: _serif, fontSize: 18, color: _navy),
                 ),
                 if (d.doctorQualifications.isNotEmpty)
                   pw.Text(
-                    d.doctorQualifications,
+                    _en(d.doctorQualifications),
                     style: pw.TextStyle(
                       font: _bold,
                       fontSize: 9.5,
@@ -227,7 +215,7 @@ class CaseReportPdf {
                   ),
                 if (d.doctorRole.isNotEmpty)
                   pw.Text(
-                    d.doctorRole,
+                    _en(d.doctorRole),
                     style: const pw.TextStyle(fontSize: 8.5, color: _muted),
                   ),
               ],
@@ -240,7 +228,7 @@ class CaseReportPdf {
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 pw.Text(
-                  d.clinicName,
+                  _en(d.clinicName),
                   textAlign: pw.TextAlign.right,
                   style: pw.TextStyle(
                     font: _bold,
@@ -250,7 +238,7 @@ class CaseReportPdf {
                 ),
                 if (d.clinicAddress.isNotEmpty)
                   pw.Text(
-                    d.clinicAddress,
+                    _en(d.clinicAddress),
                     textAlign: pw.TextAlign.right,
                     style: const pw.TextStyle(fontSize: 8, color: _muted),
                   ),
@@ -360,7 +348,7 @@ class CaseReportPdf {
                     f.$1,
                     style: const pw.TextStyle(fontSize: 7.5, color: _muted),
                   ),
-                  pw.Text(f.$2, style: pw.TextStyle(font: _medium)),
+                  pw.Text(_en(f.$2), style: pw.TextStyle(font: _medium)),
                 ],
               ),
       );
@@ -396,7 +384,7 @@ class CaseReportPdf {
             style: const pw.TextStyle(fontSize: 7.5, color: _muted),
           ),
           pw.SizedBox(height: 1),
-          pw.Text(text),
+          pw.Text(_en(text)),
         ],
       ),
     );
@@ -418,7 +406,9 @@ class CaseReportPdf {
     Map<int, pw.TableColumnWidth>? widths,
   }) => pw.TableHelper.fromTextArray(
     headers: headers,
-    data: rows,
+    data: [
+      for (final row in rows) [for (final cell in row) _en(cell)],
+    ],
     columnWidths: widths,
     border: const pw.TableBorder(
       horizontalInside: pw.BorderSide(color: _line, width: 0.5),
@@ -709,10 +699,10 @@ class CaseReportPdf {
             children: [
               pw.Container(width: 170, height: 0.8, color: _ink),
               pw.SizedBox(height: 4),
-              pw.Text(d.doctorName, style: pw.TextStyle(font: _bold)),
+              pw.Text(_en(d.doctorName), style: pw.TextStyle(font: _bold)),
               if (d.doctorRole.isNotEmpty)
                 pw.Text(
-                  d.doctorRole,
+                  _en(d.doctorRole),
                   style: const pw.TextStyle(fontSize: 8, color: _muted),
                 ),
             ],

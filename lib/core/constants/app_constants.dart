@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 /// App-wide constants following SafeCircle UI/UX Spec
 class AppConstants {
+  /// The clinic's pin on Google Maps, opened by the Map and Directions buttons.
+  static const String clinicMapUrl = 'https://maps.app.goo.gl/bqgjebeche6HGpbx8';
+
   // Animation Durations
   static const Duration microAnimation = Duration(
     milliseconds: 100,

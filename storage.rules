@@ -14,11 +14,14 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    // The clinic has a single doctor. Replace with the doctor's Firebase UID:
-    // Firebase Console -> Authentication -> Users (doctor's Google account),
-    // or Supabase: select id from public.users where is_doctor = true;
+    // Firebase UIDs of every doctor account of the clinic. Find them with
+    // Supabase: select id, email from public.users where is_doctor = true;
+    // Add a UID here whenever another account is made a doctor.
     function isDoctor() {
-      return signedIn() && request.auth.uid == 'REPLACE_WITH_DOCTOR_UID';
+      return signedIn() && request.auth.uid in [
+        'xnGoVxTKAPQrJnhRDHRvUFEoJnA2', // Dr. Pradip Chauhan (main doctor)
+        'FgfPtDpEgad3VlTG9FZj21i2jI63'  // Vishal Sorani
+      ];
     }
 
     function sizeUnderMb(mb) {
