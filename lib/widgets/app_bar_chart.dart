@@ -4,7 +4,8 @@ import '/core/constants/app_colors.dart';
 import '/core/constants/app_constants.dart';
 
 /// Simple bar chart: one bar per label, with the count above it.
-/// Bars grow when the values change; [highlighted] is drawn in teal.
+/// Bars grow when the values change; [highlighted] is drawn in teal (-1 for
+/// none). Bars and labels get narrower when there are many.
 class AppBarChart extends StatelessWidget {
   final List<String> labels;
   final List<int> values;
@@ -47,7 +48,9 @@ class AppBarChart extends StatelessWidget {
                   AnimatedContainer(
                     duration: AppConstants.longAnimation,
                     curve: Curves.easeOutCubic,
-                    width: 26,
+                    width: double.infinity,
+                    constraints: const BoxConstraints(maxWidth: 26),
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
                     height: value == 0 ? 3 : barHeight * value / max,
                     decoration: BoxDecoration(
                       color: i == highlighted
@@ -59,14 +62,20 @@ class AppBarChart extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    labels[i],
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: i == highlighted
-                          ? FontWeight.w800
-                          : FontWeight.w500,
-                      color: i == highlighted ? AppColors.ink : AppColors.muted,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      labels[i],
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: i == highlighted
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        color: i == highlighted
+                            ? AppColors.ink
+                            : AppColors.muted,
+                      ),
                     ),
                   ),
                 ],

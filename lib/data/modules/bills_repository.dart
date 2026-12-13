@@ -30,6 +30,10 @@ class BillsRepository extends BaseRepository {
 
   String? get _currentUserId => _storageService.getUser()?.id;
 
+  /// Bills belong to the clinic's main doctor, whichever doctor wrote them,
+  /// so every doctor account sees the same totals.
+  String? get _clinicDoctorId => _storageService.getClinicDoctorId();
+
   /// Upload the PDF and store the bill for [patientId]. Notifies the patient.
   Future<Bill> saveBill({
     required String patientId,
@@ -39,7 +43,7 @@ class BillsRepository extends BaseRepository {
   }) async {
     String? storagePath;
     try {
-      final doctorId = _currentUserId;
+      final doctorId = _clinicDoctorId;
       if (doctorId == null) throw Exception('Please sign in again');
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -129,26 +133,33 @@ class BillsRepository extends BaseRepository {
     return getPatientBills(userId);
   }
 
-  /// Total amount billed by the doctor in [from, to).
+  /// Total amount billed by the clinic in [from, to).
   Future<int> getBilledTotal({
     required DateTime from,
     required DateTime to,
+  }) async => (await getBillsSummary(from: from, to: to)).total;
+
+  /// Number of bills and their total amount in [from, to).
+  Future<({int count, int total})> getBillsSummary({
+    required DateTime from,
+    required DateTime to,
   }) async {
-    final userId = _currentUserId;
-    if (userId == null) return 0;
+    final doctorId = _clinicDoctorId;
+    if (doctorId == null) return (count: 0, total: 0);
     try {
       final rows = await _supabase
           .from('bills')
           .select('total_amount')
-          .eq('doctor_id', userId)
+          .eq('doctor_id', doctorId)
           .gte('created_at', from.toUtc().toIso8601String())
           .lt('created_at', to.toUtc().toIso8601String());
-      return rows.fold<int>(
+      final total = rows.fold<int>(
         0,
         (sum, r) => sum + ((r['total_amount'] as num?)?.toInt() ?? 0),
       );
+      return (count: rows.length, total: total);
     } catch (e) {
-      logE('Error fetching billed total', error: e);
+      logE('Error fetching bills summary', error: e);
       handleRepositoryError(e);
     }
   }

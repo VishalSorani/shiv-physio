@@ -32,54 +32,18 @@ class DoctorHomeScreen extends BaseScreenView<DoctorHomeController> {
                 AppBottomNavBar.clearance(context),
               ),
               children: [
-                const _Stats(),
-                gap,
+                const _Report(),
                 GetBuilder<DoctorHomeController>(
                   id: DoctorHomeController.visitsId,
-                  builder: (c) => Column(
-                    children: [
-                      AppCard(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                        child: Column(
-                          children: [
-                            AppSectionTitle(
-                              'This week'.tr,
-                              trailing: Text(
-                                c.weekCount == 1
-                                    ? '1 visit'.tr
-                                    : '@weekCount visits'.trParams({
-                                        'weekCount': '${c.weekCount}',
-                                      }),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            AppBarChart(
-                              labels: [
-                                'Mon'.tr,
-                                'Tue'.tr,
-                                'Wed'.tr,
-                                'Thu'.tr,
-                                'Fri'.tr,
-                                'Sat'.tr,
-                                'Sun'.tr,
-                              ],
-                              values: c.visitsPerDay,
-                              highlighted: DateTime.now().weekday - 1,
-                            ),
-                          ],
+                  builder: (c) => c.nextVisit == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: _NextVisitCard(
+                            controller: c,
+                            request: c.nextVisit!,
+                          ),
                         ),
-                      ),
-                      if (c.nextVisit != null) ...[
-                        gap,
-                        _NextVisitCard(controller: c, request: c.nextVisit!),
-                      ],
-                    ],
-                  ),
                 ),
                 gap,
                 const _Requests(),
@@ -151,53 +115,146 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _Stats extends StatelessWidget {
-  const _Stats();
+/// Visits, attendance and bills of the chosen days, with the days to show.
+class _Report extends StatelessWidget {
+  const _Report();
+
+  static String _number(int? n) => n == null ? '–' : '$n';
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: GetBuilder<DoctorHomeController>(
-              id: DoctorHomeController.visitsId,
-              builder: (c) => _StatCard(
-                icon: AppIcons.calendar,
-                label: 'Today'.tr,
-                value: c.visitsLoaded ? '${c.todayCount}' : '–',
+    return GetBuilder<DoctorHomeController>(
+      id: DoctorHomeController.reportId,
+      builder: (c) {
+        final ready = c.reportLoaded && !c.reportFailed;
+        String show(int value) => ready ? '$value' : '–';
+        final stats = [
+          (
+            AppIcons.calendar,
+            AppColors.primary,
+            'Visits'.tr,
+            show(c.visitCount),
+          ),
+          (AppIcons.check, AppColors.success, 'Came'.tr, show(c.cameCount)),
+          (
+            AppIcons.close,
+            AppColors.danger,
+            'Did not come'.tr,
+            show(c.missedCount),
+          ),
+          (
+            AppIcons.people,
+            AppColors.primary,
+            'Patients'.tr,
+            show(c.patientCount),
+          ),
+          (
+            AppIcons.receipt,
+            AppColors.orange,
+            'Bills'.tr,
+            ready ? _number(c.billCount) : '–',
+          ),
+          (
+            AppIcons.receipt,
+            AppColors.orange,
+            'Amount billed'.tr,
+            ready && c.billedTotal != null ? formatRupees(c.billedTotal!) : '–',
+          ),
+        ];
+        Widget row(int from) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = from; i < from + 3; i++) ...[
+                if (i > from) const SizedBox(width: 10),
+                Expanded(
+                  child: _StatCard(
+                    icon: stats[i].$1,
+                    color: stats[i].$2,
+                    label: stats[i].$3,
+                    value: stats[i].$4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+        final bars = ready ? c.chartBars : const <ReportBar>[];
+        final percent = ready ? c.attendancePercent : null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSectionTitle(
+              'Report'.tr,
+              trailing: Text(
+                c.rangeLabel,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: GetBuilder<DoctorHomeController>(
-              id: DoctorHomeController.visitsId,
-              builder: (c) => _StatCard(
-                icon: AppIcons.check,
-                color: AppColors.success,
-                label: 'Done'.tr,
-                value: c.visitsLoaded ? '${c.doneCount}' : '–',
-              ),
+            const SizedBox(height: 10),
+            AppChipRow(
+              labels: [
+                'Today'.tr,
+                'Yesterday'.tr,
+                'This week'.tr,
+                'This month'.tr,
+                'Last month'.tr,
+                'Pick dates'.tr,
+              ],
+              selectedIndex: c.period.index,
+              onChanged: (i) => c.selectPeriod(ReportPeriod.values[i]),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: GetBuilder<DoctorHomeController>(
-              id: DoctorHomeController.billedId,
-              builder: (c) => _StatCard(
-                icon: AppIcons.rupee,
-                color: AppColors.orange,
-                label: 'Billed'.tr,
-                value: c.billedToday == null
-                    ? '–'
-                    : formatRupees(c.billedToday!),
-              ),
-            ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 12),
+            if (c.reportFailed)
+              AppEmptyState(
+                compact: true,
+                title: 'Could not load the report'.tr,
+                message: 'Check your internet connection and try again.'.tr,
+                actionLabel: 'Try again'.tr,
+                onAction: () => c.selectPeriod(c.period),
+              )
+            else ...[
+              row(0),
+              const SizedBox(height: 10),
+              row(3),
+              if (percent != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Attendance: @percent% of marked visits'.trParams({
+                    'percent': '$percent',
+                  }),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+              if (bars.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    children: [
+                      AppSectionTitle(c.chartTitle),
+                      const SizedBox(height: 6),
+                      AppBarChart(
+                        labels: [for (final b in bars) b.label],
+                        values: [for (final b in bars) b.value],
+                        highlighted: bars.indexWhere((b) => b.current),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ],
+        );
+      },
     );
   }
 }

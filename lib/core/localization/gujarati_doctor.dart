@@ -528,4 +528,19 @@ const Map<String, String> gujaratiDoctor = {
   'Time': 'સમય',
   'Video added': 'વીડિયો ઉમેર્યો',
   'Video or photo for this exercise': 'આ કસરત માટે વીડિયો કે ફોટો',
+
+  // Dashboard report
+  'Report': 'રિપોર્ટ',
+  'This month': 'આ મહિનો',
+  'Last month': 'ગયો મહિનો',
+  'Pick dates': 'તારીખ પસંદ કરો',
+  'Choose dates': 'તારીખો પસંદ કરો',
+  'Show': 'બતાવો',
+  'Amount billed': 'બિલની રકમ',
+  'Visits per day': 'દરરોજની મુલાકાતો',
+  'Visits per week': 'દર અઠવાડિયાની મુલાકાતો',
+  'Visits per month': 'દર મહિનાની મુલાકાતો',
+  'Could not load the report': 'રિપોર્ટ લોડ થઈ શક્યો નહીં',
+  'Attendance: @percent% of marked visits':
+      'હાજરી: નોંધાયેલી મુલાકાતોમાંથી @percent%',
 };
