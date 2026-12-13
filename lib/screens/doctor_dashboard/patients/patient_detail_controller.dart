@@ -20,6 +20,7 @@ import '/screens/doctor_dashboard/doctor_dashboard_controller.dart';
 import '/screens/doctor_dashboard/patients/add_edit_patient_binding.dart';
 import '/screens/doctor_dashboard/patients/add_edit_patient_screen.dart';
 import '/screens/doctor_dashboard/treatment/assign_exercises_screen.dart';
+import '/screens/doctor_dashboard/patients/exercise_sessions_screen.dart';
 import '/screens/doctor_dashboard/treatment/treatment_plan_form_screen.dart';
 import '/widgets/app_kit.dart';
 import '/widgets/app_snackbar.dart';
@@ -120,6 +121,25 @@ class PatientDetailController extends BaseController {
   List<ExerciseAssignment> get exercises => _exercises;
   List<ExerciseLog> _logs = [];
 
+  /// Camera-coached sessions, newest first.
+  List<ExerciseSession> _sessions = [];
+
+  /// Whether the patient ticked [exercise] as done on [day] (last 7 days).
+  bool doneOn(ExerciseAssignment exercise, DateTime day) => _logs.any(
+    (l) => l.assignmentId == exercise.id && DateUtils.isSameDay(l.date, day),
+  );
+
+  /// Camera sessions of one exercise, newest first.
+  List<ExerciseSession> sessionsOf(ExerciseAssignment exercise) =>
+      _sessions.where((s) => s.assignmentId == exercise.id).toList();
+
+  void onSessionsTap(ExerciseAssignment exercise) => Get.to(
+    () => ExerciseSessionsScreen(
+      title: exercise.name,
+      sessions: sessionsOf(exercise),
+    ),
+  );
+
   /// Days of the last week the patient did at least one exercise, and how many
   /// days they had exercises to do.
   (int, int) get adherence {
@@ -187,12 +207,14 @@ class PatientDetailController extends BaseController {
         DateUtils.dateOnly(DateTime.now()),
         -6,
       );
-      final (exercises, logs) = await (
+      final (exercises, logs, sessions) = await (
         _exerciseRepository.getExercises(patientId),
         _exerciseRepository.getLogs(patientId, from: from),
+        _exerciseRepository.getSessions(patientId),
       ).wait;
       _exercises = exercises;
       _logs = logs;
+      _sessions = sessions;
       update([contentId]);
     } catch (_) {
       // Logged by the repository

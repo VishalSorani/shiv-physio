@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -25,6 +27,20 @@ class AppVideoView extends StatefulWidget {
 
   @override
   State<AppVideoView> createState() => _AppVideoViewState();
+}
+
+/// True when filling [space] with a video of [video] size cuts off at most
+/// a small strip at the edges: a tall phone video. A square or wide video
+/// would lose half its picture (text on a poster video), so it is shown
+/// whole instead.
+bool _fillsWithoutLoss(Size video, Size space) {
+  if (video.isEmpty || space.isEmpty) return false;
+  final videoRatio = video.width / video.height;
+  final spaceRatio = space.width / space.height;
+  final kept = videoRatio > spaceRatio
+      ? spaceRatio / videoRatio
+      : videoRatio / spaceRatio;
+  return kept >= 0.8;
 }
 
 class _AppVideoViewState extends State<AppVideoView> {
@@ -106,13 +122,33 @@ class _AppVideoViewState extends State<AppVideoView> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          FittedBox(
-            fit: widget.cover ? BoxFit.cover : BoxFit.contain,
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox.fromSize(
-              size: controller.value.size,
-              child: VideoPlayer(controller),
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              final size = controller.value.size;
+              final fill = widget.cover && _fillsWithoutLoss(size, box.biggest);
+              final video = FittedBox(
+                fit: fill ? BoxFit.cover : BoxFit.contain,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox.fromSize(
+                  size: size,
+                  child: VideoPlayer(controller),
+                ),
+              );
+              if (fill || !widget.cover) return video;
+              // A square or wide video is shown whole, over a blurred copy
+              // of its cover
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                    child: AppContentCover(item: widget.item),
+                  ),
+                  const ColoredBox(color: Color(0x59000000)),
+                  video,
+                ],
+              );
+            },
           ),
           if (_pausedByUser)
             Center(

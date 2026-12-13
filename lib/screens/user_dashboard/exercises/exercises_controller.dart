@@ -5,6 +5,8 @@ import '/data/base_class/base_controller.dart';
 import '/data/models/exercise.dart';
 import '/data/modules/exercise_repository.dart';
 import '/screens/user_dashboard/exercises/exercise_detail_screen.dart';
+import '/pose_coach/coach_exercise.dart';
+import '/pose_coach/coach_screen.dart';
 
 /// The patient's home exercises and daily check-ins.
 class ExercisesController extends BaseController {
@@ -121,6 +123,49 @@ class ExercisesController extends BaseController {
     } finally {
       _saving = false;
       update([detailId]);
+    }
+  }
+
+  /// The selected exercise with the camera coach. Saves the session for the
+  /// doctor, and marks the exercise done when every set was finished, with
+  /// the pain given on the summary.
+  Future<void> onCameraTap() async {
+    final exercise = _selected;
+    final coach = exercise == null
+        ? null
+        : CoachExercise.forName(exercise.name);
+    if (exercise == null || coach == null) return;
+    trackAnalyticsEvent('exercise_camera_start', parameters: {'id': coach.id});
+    final result = await CoachScreen.open(
+      exercise: coach,
+      title: exercise.name,
+      sets: exercise.sets,
+      reps: exercise.reps,
+      holdSeconds: exercise.holdSeconds,
+      askPain: true,
+    );
+    if (result == null) return;
+    // Kept for the doctor, every time, finished or not
+    try {
+      await handleAsyncOperation(
+        () => _repository.saveSession(exercise.id, result.toRow()),
+        showLoading: false,
+      );
+    } catch (_) {
+      // Shown to the patient by handleAsyncOperation
+    }
+    trackAnalyticsEvent(
+      'exercise_camera_result',
+      parameters: {
+        'id': coach.id,
+        'reps': result.reps,
+        'good_reps': result.goodReps,
+        'finished': result.finished,
+      },
+    );
+    if (result.finished && !isDoneToday(exercise)) {
+      _pain = result.pain ?? _pain;
+      await onMarkDone();
     }
   }
 

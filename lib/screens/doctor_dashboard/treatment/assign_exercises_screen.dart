@@ -9,6 +9,8 @@ import '/data/modules/exercise_repository.dart';
 import '/screens/doctor_dashboard/treatment/assign_exercises_controller.dart';
 import '/widgets/app_exercise_thumb.dart';
 import '/widgets/app_kit.dart';
+import '/pose_coach/coach_exercise.dart';
+import '/pose_coach/coach_screen.dart';
 
 class AssignExercisesBinding extends Bindings {
   final String patientId;
@@ -159,6 +161,22 @@ class _ExerciseCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (CoachExercise.forName(draft.name) case final coach?)
+                AppIconButton(
+                  AppIcons.camera,
+                  tooltip: 'Try @name with the camera'.trParams({
+                    'name': draft.name.tr,
+                  }),
+                  iconSize: 18,
+                  color: AppColors.primary,
+                  onTap: () => CoachScreen.open(
+                    exercise: coach,
+                    title: draft.name,
+                    sets: draft.sets,
+                    reps: draft.reps,
+                    holdSeconds: draft.holdSeconds,
+                  ),
+                ),
               AppIconButton(
                 AppIcons.edit,
                 tooltip: 'Edit @name'.trParams({'name': draft.name.tr}),

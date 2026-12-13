@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '/data/base_class/base_screen.dart';
 import '/data/models/appointment.dart';
+import '/data/models/exercise.dart';
 import '/data/models/user.dart';
 import '/screens/bills/bill_viewer_screen.dart';
 import '/screens/doctor_dashboard/patients/patient_detail_controller.dart';
@@ -492,39 +493,7 @@ class _Exercises extends StatelessWidget {
             message: 'Exercises you assign show up in the patient\'s app.'.tr,
           ),
         for (final exercise in exercises) ...[
-          AppCard(
-            outlined: true,
-            radius: 16,
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                AppExerciseThumb(demo: exercise.demo, size: 52),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        exercise.name.tr,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      Text(
-                        exercise.dosage,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _ExerciseCard(controller: controller, exercise: exercise),
           const SizedBox(height: 10),
         ],
         AppButton(
@@ -534,6 +503,188 @@ class _Exercises extends StatelessWidget {
           onPressed: controller.onAssignTap,
         ),
       ],
+    );
+  }
+}
+
+/// One assigned exercise: whether the patient did it today and on each of
+/// the last 7 days, and their camera sessions.
+class _ExerciseCard extends StatelessWidget {
+  final PatientDetailController controller;
+  final ExerciseAssignment exercise;
+
+  const _ExerciseCard({required this.controller, required this.exercise});
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final scheduledToday = exercise.isScheduledOn(today);
+    final doneToday = controller.doneOn(exercise, today);
+    final week = [
+      for (var i = 6; i >= 0; i--) DateUtils.addDaysToDate(today, -i),
+    ];
+    final sessions = controller.sessionsOf(exercise);
+    final latest = sessions.isEmpty ? null : sessions.first;
+    return AppCard(
+      outlined: true,
+      radius: 16,
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppExerciseThumb(demo: exercise.demo, size: 52),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      exercise.name.tr,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    Text(
+                      exercise.dosage,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (scheduledToday)
+                AppBadge(
+                  doneToday ? 'Done today'.tr : 'Not done today'.tr,
+                  tone: doneToday ? AppTone.green : AppTone.amber,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Last 7 days, oldest first
+          Row(
+            children: [
+              for (final day in week)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        DateFormat(
+                          'E',
+                          Get.locale?.toLanguageTag(),
+                        ).format(day).characters.first,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      _DayDot(
+                        done: controller.doneOn(exercise, day),
+                        scheduled: exercise.isScheduledOn(day),
+                        today: DateUtils.isSameDay(day, today),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (latest != null) ...[
+            const SizedBox(height: 8),
+            AppTappable(
+              onTap: () => controller.onSessionsTap(exercise),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const AppIcon(
+                      AppIcons.camera,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        [
+                          sessions.length == 1
+                              ? '1 camera session'.tr
+                              : '@count camera sessions'.trParams({
+                                  'count': '${sessions.length}',
+                                }),
+                          'last @date'.trParams({
+                            'date': DateFormat(
+                              'd MMM',
+                            ).format(latest.startedAt),
+                          }),
+                          '@percent% good form'.trParams({
+                            'percent': '${latest.goodPercent}',
+                          }),
+                        ].join(' · '),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                    const AppIcon(
+                      AppIcons.chevronRight,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DayDot extends StatelessWidget {
+  final bool done;
+  final bool scheduled;
+  final bool today;
+
+  const _DayDot({
+    required this.done,
+    required this.scheduled,
+    required this.today,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done
+            ? AppColors.primary
+            : scheduled
+            ? AppColors.surfaceVariant
+            : Colors.transparent,
+        border: today
+            ? Border.all(color: AppColors.primaryDark, width: 2)
+            : null,
+      ),
+      child: done
+          ? const Icon(Icons.check, size: 14, color: Colors.white)
+          : null,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '/data/base_class/base_screen.dart';
+import '/pose_coach/coach_try_screen.dart';
 import '/screens/doctor_dashboard/more/more_controller.dart';
 import '/utils/formatters.dart';
 import '/widgets/app_bottom_nav_bar.dart';
@@ -51,6 +52,12 @@ class DoctorMoreScreen extends BaseScreenView<DoctorMoreController> {
                   title: 'Attendance'.tr,
                   subtitle: 'Mark who came, by calendar'.tr,
                   onTap: c.onAttendanceTap,
+                ),
+                AppMenuRow(
+                  icon: AppIcons.camera,
+                  title: 'Camera exercise coach'.tr,
+                  subtitle: 'Try each exercise before giving it'.tr,
+                  onTap: CoachTryScreen.open,
                 ),
                 AppMenuRow(
                   icon: AppIcons.chat,

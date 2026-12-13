@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:get/get_utils/get_utils.dart';
 
 import 'package:intl/intl.dart';
@@ -53,11 +54,10 @@ class ExerciseAssignment {
       note: ModelParsers.stringOrNull(json['note']),
       contentId: ModelParsers.stringOrNull(json['content_id']),
       demo: demo is Map<String, dynamic> ? ContentItem.fromJson(demo) : null,
-      startDate: ModelParsers.dateTime(
-        json['start_date'],
-        fallback: DateTime.now(),
-      ),
-      endDate: ModelParsers.dateTimeOrNull(json['end_date']),
+      startDate:
+          ModelParsers.calendarDateOrNull(json['start_date']) ??
+          DateUtils.dateOnly(DateTime.now()),
+      endDate: ModelParsers.calendarDateOrNull(json['end_date']),
     );
   }
 
@@ -108,8 +108,136 @@ class ExerciseLog {
   factory ExerciseLog.fromJson(Map<String, dynamic> json) {
     return ExerciseLog(
       assignmentId: (json['assignment_id'] ?? '').toString(),
-      date: ModelParsers.dateTime(json['log_date'], fallback: DateTime.now()),
+      date:
+          ModelParsers.calendarDateOrNull(json['log_date']) ??
+          DateUtils.dateOnly(DateTime.now()),
       pain: ModelParsers.intOrNull(json['pain']),
+    );
+  }
+}
+
+/// One rep of a camera session, as stored in [ExerciseSession.reps].
+class SessionRep {
+  final int set;
+  final double? rom;
+  final bool good;
+  final bool fast;
+  final List<String> issues;
+
+  const SessionRep({
+    required this.set,
+    required this.rom,
+    required this.good,
+    required this.fast,
+    required this.issues,
+  });
+
+  factory SessionRep.fromJson(Map<String, dynamic> json) => SessionRep(
+    set: ModelParsers.intValue(json['set'], fallback: 1),
+    rom: (json['rom'] as num?)?.toDouble(),
+    good: ModelParsers.boolValue(json['good'], fallback: false),
+    fast: ModelParsers.boolValue(json['fast'], fallback: false),
+    issues: [
+      for (final i in (json['issues'] as List?) ?? const []) i.toString(),
+    ],
+  );
+}
+
+/// One time the patient exercised with the camera coach
+/// (`public.exercise_sessions`). Only numbers; no pictures.
+class ExerciseSession {
+  final String id;
+  final String? assignmentId;
+  final String exercise;
+  final String side;
+  final int setsPlanned;
+  final int repsPlanned;
+  final int holdSeconds;
+  final int setsDone;
+  final int repsDone;
+  final int goodReps;
+  final bool finished;
+  final double? bestRom;
+  final double? averageRom;
+  final int? pain;
+  final Duration duration;
+  final List<SessionRep> reps;
+
+  /// Correction (text key) → how many reps needed it.
+  final Map<String, int> corrections;
+  final DateTime startedAt;
+
+  const ExerciseSession({
+    required this.id,
+    required this.assignmentId,
+    required this.exercise,
+    required this.side,
+    required this.setsPlanned,
+    required this.repsPlanned,
+    required this.holdSeconds,
+    required this.setsDone,
+    required this.repsDone,
+    required this.goodReps,
+    required this.finished,
+    required this.bestRom,
+    required this.averageRom,
+    required this.pain,
+    required this.duration,
+    required this.reps,
+    required this.corrections,
+    required this.startedAt,
+  });
+
+  /// Share of reps done with good form, 0–100.
+  int get goodPercent =>
+      repsDone == 0 ? 0 : (goodReps * 100 / repsDone).round();
+
+  /// Corrections, most frequent first.
+  List<MapEntry<String, int>> get topCorrections =>
+      corrections.entries.toList()..sort((a, b) => b.value - a.value);
+
+  factory ExerciseSession.fromJson(Map<String, dynamic> json) {
+    final corrections = <String, int>{};
+    final raw = json['corrections'];
+    if (raw is Map) {
+      for (final e in raw.entries) {
+        corrections[e.key.toString()] = ModelParsers.intValue(
+          e.value,
+          fallback: 0,
+        );
+      }
+    }
+    return ExerciseSession(
+      id: (json['id'] ?? '').toString(),
+      assignmentId: ModelParsers.stringOrNull(json['assignment_id']),
+      exercise: (json['exercise'] ?? '').toString(),
+      side: (json['side'] ?? 'right').toString(),
+      setsPlanned: ModelParsers.intValue(json['sets_planned'], fallback: 1),
+      repsPlanned: ModelParsers.intValue(json['reps_planned'], fallback: 1),
+      holdSeconds: ModelParsers.intValue(json['hold_seconds'], fallback: 0),
+      setsDone: ModelParsers.intValue(json['sets_done'], fallback: 0),
+      repsDone: ModelParsers.intValue(json['reps_done'], fallback: 0),
+      goodReps: ModelParsers.intValue(json['good_reps'], fallback: 0),
+      finished: ModelParsers.boolValue(json['finished'], fallback: false),
+      bestRom:
+          (json['best_rom'] as num?)?.toDouble() ??
+          double.tryParse('${json['best_rom']}'),
+      averageRom:
+          (json['avg_rom'] as num?)?.toDouble() ??
+          double.tryParse('${json['avg_rom']}'),
+      pain: ModelParsers.intOrNull(json['pain']),
+      duration: Duration(
+        seconds: ModelParsers.intValue(json['duration_seconds'], fallback: 0),
+      ),
+      reps: [
+        for (final r in (json['reps'] as List?) ?? const [])
+          if (r is Map) SessionRep.fromJson(Map<String, dynamic>.from(r)),
+      ],
+      corrections: corrections,
+      startedAt: ModelParsers.dateTime(
+        json['started_at'],
+        fallback: DateTime.now(),
+      ).toLocal(),
     );
   }
 }
@@ -207,6 +335,66 @@ class ExerciseDraft {
           'Tighten the thigh of the straight leg.\n'
           'Lift it to the height of the bent knee and hold.\n'
           'Lower slowly.',
+    ),
+    ExerciseDraft(
+      name: 'Sit to stand',
+      sets: 2,
+      reps: 8,
+      perDay: 2,
+      instructions:
+          'Sit on a firm chair with your feet flat, a little apart.\n'
+          'Lean forward and stand up fully, using your legs.\n'
+          'Sit back down slowly.',
+    ),
+    ExerciseDraft(
+      name: 'Shoulder abduction',
+      sets: 2,
+      reps: 10,
+      perDay: 2,
+      instructions:
+          'Stand or sit tall with your arms by your side.\n'
+          'Lift one straight arm out to the side up to shoulder height.\n'
+          'Lower it slowly.',
+    ),
+    ExerciseDraft(
+      name: 'Shoulder flexion',
+      sets: 2,
+      reps: 10,
+      perDay: 2,
+      instructions:
+          'Stand tall with your arms by your side.\n'
+          'Keep the elbow straight and lift the arm forward and up.\n'
+          'Lower it slowly.',
+    ),
+    ExerciseDraft(
+      name: 'Shoulder extension',
+      sets: 2,
+      reps: 10,
+      perDay: 2,
+      instructions:
+          'Stand tall with your arms by your side.\n'
+          'Keep the elbow straight and take the arm straight back.\n'
+          'Bring it back slowly.',
+    ),
+    ExerciseDraft(
+      name: 'Lying shoulder flexion',
+      sets: 2,
+      reps: 10,
+      perDay: 2,
+      instructions:
+          'Lie on your back with your arms by your side.\n'
+          'Keep the elbow straight and lift the arm up and over towards your head.\n'
+          'Bring it back slowly.',
+    ),
+    ExerciseDraft(
+      name: 'Lying shoulder abduction',
+      sets: 2,
+      reps: 10,
+      perDay: 2,
+      instructions:
+          'Lie on your back with your arms by your side.\n'
+          'Keep the elbow straight and move the arm out to the side along the bed.\n'
+          'Bring it back slowly.',
     ),
     ExerciseDraft(
       name: 'Heel slides',

@@ -58,6 +58,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera watches your exercise on the phone to count reps and correct your form. Nothing is recorded or sent.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Shiv Physio needs access to your photos so you can attach images to profiles, chats and treatment records.</string>
 </dict>

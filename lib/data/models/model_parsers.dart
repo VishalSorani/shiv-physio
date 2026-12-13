@@ -29,6 +29,19 @@ class ModelParsers {
     return null;
   }
 
+  /// A `date` column ("2026-12-13") as that day at local midnight. Never
+  /// shifted to UTC: in India that would turn it into the day before.
+  static DateTime? calendarDateOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return DateTime(value.year, value.month, value.day);
+    final text = value.toString().trim();
+    if (text.length < 10) return null;
+    final parsed = DateTime.tryParse(text.substring(0, 10));
+    return parsed == null
+        ? null
+        : DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
   static DateTime dateTime(dynamic value, {required DateTime fallback}) {
     return dateTimeOrNull(value) ?? fallback;
   }

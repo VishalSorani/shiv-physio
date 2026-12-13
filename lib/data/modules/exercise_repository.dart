@@ -10,6 +10,7 @@ import '../service/storage_service.dart';
 class ExerciseRepository extends BaseRepository {
   static const String _assignments = 'exercise_assignments';
   static const String _logs = 'exercise_logs';
+  static const String _sessions = 'exercise_sessions';
 
   final SupabaseClient _supabase;
   final StorageService _storageService;
@@ -153,6 +154,51 @@ class ExerciseRepository extends BaseRepository {
       logI('Saved ${drafts.length} exercises');
     } catch (e) {
       _handleWriteError('Error saving exercises', e);
+    }
+  }
+
+  /// Store a camera-coached session of the signed-in patient. [row] comes
+  /// from the coach (numbers only).
+  Future<void> saveSession(
+    String assignmentId,
+    Map<String, dynamic> row,
+  ) async {
+    try {
+      await _supabase.from(_sessions).insert({
+        ...row,
+        'assignment_id': assignmentId,
+        'patient_id': _userId,
+      });
+      logI('Exercise session saved');
+    } catch (e) {
+      logE('Error saving exercise session', error: e);
+      if (_isTableMissing(e)) {
+        throw UnknownException(
+          'Exercise sessions are not set up yet. Apply the migration '
+          '202612130003_create_exercise_sessions.sql in Supabase.',
+        );
+      }
+      handleRepositoryError(e);
+    }
+  }
+
+  /// Camera sessions of one patient, newest first.
+  Future<List<ExerciseSession>> getSessions(
+    String patientId, {
+    int limit = 200,
+  }) async {
+    try {
+      final response = await _supabase
+          .from(_sessions)
+          .select()
+          .eq('patient_id', patientId)
+          .order('started_at', ascending: false)
+          .limit(limit);
+      return response.map(ExerciseSession.fromJson).toList();
+    } catch (e) {
+      if (_isTableMissing(e)) return [];
+      logE('Error fetching exercise sessions', error: e);
+      handleRepositoryError(e);
     }
   }
 }

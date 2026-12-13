@@ -4,6 +4,9 @@
     <!-- Push notifications (Firebase Cloud Messaging) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Exercise coaching: the camera picture stays on the phone -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     
     <application
         android:label="Shiv Physiotherapy Clinic"

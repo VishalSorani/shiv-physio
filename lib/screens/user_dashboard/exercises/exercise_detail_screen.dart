@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '/data/base_class/base_screen.dart';
 import '/data/models/content_item.dart';
 import '/data/models/exercise.dart';
+import '/pose_coach/coach_exercise.dart';
 import '/screens/user_dashboard/exercises/exercises_controller.dart';
 import '/widgets/app_content_viewer.dart';
 import '/widgets/app_exercise_thumb.dart';
@@ -35,6 +36,49 @@ class ExerciseDetailScreen extends BaseScreenView<ExercisesController> {
                 const SizedBox(height: 14),
               ],
               _Dosage(exercise: exercise),
+              if (canLog &&
+                  !done &&
+                  CoachExercise.forName(exercise.name) != null) ...[
+                const SizedBox(height: 14),
+                AppCard(
+                  onTap: controller.onCameraTap,
+                  child: Row(
+                    children: [
+                      const AppIconTile(AppIcons.camera, size: 44),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Do it with the camera'.tr,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'The phone counts your reps and tells you how to correct them.'
+                                  .tr,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const AppIcon(
+                        AppIcons.chevronRight,
+                        size: 18,
+                        color: AppColors.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (exercise.steps.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 AppSectionTitle('How to do it'.tr),

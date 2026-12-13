@@ -344,4 +344,299 @@ const Map<String, String> gujaratiPatient = {
   'The clinic keeps your health records, so it has to delete the account for you. We will open a chat where you can ask for it.':
       'તમારી આરોગ્યની માહિતી ક્લિનિક પાસે છે, એટલે એકાઉન્ટ ક્લિનિક જ કાઢી શકે. અમે ચેટ ખોલીએ છીએ, ત્યાં તમે કહી શકો છો.',
   'Open chat': 'ચેટ ખોલો',
+
+  // Exercise camera coach
+  'Sit to stand': 'ખુરશી પરથી ઊભા થવું',
+  'Sit on a firm chair with your feet flat, a little apart.':
+      'મજબૂત ખુરશી પર પગ જમીન પર સપાટ અને થોડા પહોળા રાખીને બેસો.',
+  'Lean forward and stand up fully, using your legs.':
+      'આગળ નમો અને પગના જોરે પૂરા ઊભા થાઓ.',
+  'Sit back down slowly.': 'ધીમેથી પાછા બેસો.',
+  'Shoulder abduction': 'સીધા ઊભા રહીને હાથ બાજુમાંથી ઊંચો કરવો',
+  'Stand or sit tall with your arms by your side.':
+      'હાથ શરીરની બાજુમાં રાખીને ટટ્ટાર ઊભા રહો અથવા બેસો.',
+  'Lift one straight arm out to the side up to shoulder height.':
+      'એક સીધો હાથ બાજુમાંથી ખભાની ઊંચાઈ સુધી ઊંચો કરો.',
+  'Lower it slowly.': 'ધીમેથી નીચે લાવો.',
+  'Put the phone on the floor, about 2 metres away, standing up.':
+      'ફોનને જમીન પર લગભગ 2 મીટર દૂર ઊભો મૂકો.',
+  'Lie on your back with the exercising leg nearest to the phone.':
+      'કસરત કરવાનો પગ ફોન તરફ રહે એમ ચત્તા સૂઈ જાઓ.',
+  'Your head, hips and feet must be on the screen.':
+      'તમારું માથું, કમર અને પગ સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Put the phone about 2 metres away at the side of a chair, standing up.':
+      'ફોનને ખુરશીની બાજુમાં લગભગ 2 મીટર દૂર ઊભો મૂકો.',
+  'Sit on the chair with your side to the phone.':
+      'ફોન તરફ પડખું રાખીને ખુરશી પર બેસો.',
+  'Your head and feet must be on the screen, also when you stand.':
+      'ઊભા થાઓ ત્યારે પણ તમારું માથું અને પગ સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Put the phone about 2 metres in front of you, standing up.':
+      'ફોનને તમારી સામે લગભગ 2 મીટર દૂર ઊભો મૂકો.',
+  'Stand or sit facing the phone, arms by your side.':
+      'ફોન તરફ મોં રાખીને ઊભા રહો અથવા બેસો, હાથ બાજુમાં રાખો.',
+  'Your head and hips must be on the screen.':
+      'તમારું માથું અને કમર સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Keep your knee straight': 'ઘૂંટણ સીધો રાખો',
+  'Lift a little higher': 'થોડો વધુ ઊંચો કરો',
+  'Stand up tall': 'ટટ્ટાર ઊભા રહો',
+  'Stand up fully': 'પૂરા ઊભા થાઓ',
+  'Keep your elbow straight': 'કોણી સીધી રાખો',
+  'Lift your arm a little higher': 'હાથ થોડો વધુ ઊંચો કરો',
+  'Leg lift': 'પગની ઊંચાઈ',
+  'Knee straightening': 'ઘૂંટણ સીધો',
+  'Arm lift': 'હાથની ઊંચાઈ',
+  'Get into position': 'સ્થિતિમાં આવો',
+  'Move so your whole body is on the screen':
+      'આખું શરીર સ્ક્રીન પર દેખાય એમ ખસો',
+  'Lie down on your back': 'ચત્તા સૂઈ જાઓ',
+  'Sit on the chair': 'ખુરશી પર બેસો',
+  'Stand with your arms by your side': 'હાથ બાજુમાં રાખીને ઊભા રહો',
+  'Get ready': 'તૈયાર થાઓ',
+  'Set @set. Get ready': 'સેટ @set. તૈયાર થાઓ',
+  'Hold there': 'ત્યાં જ રોકો',
+  'Hold it up for @seconds seconds': '@seconds સેકન્ડ ઉપર રોકો',
+  'Well done! All sets finished': 'શાબાશ! બધા સેટ પૂરા થયા',
+  'Rest': 'આરામ',
+  'Set @set done. Rest': 'સેટ @set પૂરો. આરામ કરો',
+  'Which arm?': 'કયો હાથ?',
+  'Which leg?': 'કયો પગ?',
+  '@sets sets × @reps reps': '@sets સેટ × @reps વાર',
+  'Exercise with the camera': 'કેમેરા સાથે કસરત',
+  'Before you start': 'શરૂ કરતાં પહેલાં',
+  'Left': 'ડાબો',
+  'Right': 'જમણો',
+  'Stop at once if you feel sharp pain. The camera only guides you; it does not replace your physiotherapist. Nothing is recorded or sent.':
+      'તીવ્ર દુખાવો થાય તો તરત અટકી જાઓ. કેમેરા ફક્ત માર્ગદર્શન આપે છે, ફિઝિયોથેરાપિસ્ટની જગ્યા લેતો નથી. કંઈ રેકોર્ડ કે મોકલાતું નથી.',
+  'Start camera': 'કેમેરા શરૂ કરો',
+  'Allow the camera to use this. Open the phone settings, find this app and allow Camera.':
+      'આ માટે કેમેરાની મંજૂરી આપો. ફોનના સેટિંગ્સમાં આ એપ શોધો અને Camera ની મંજૂરી આપો.',
+  'The camera could not start. Close other apps using the camera and try again.':
+      'કેમેરા શરૂ ન થયો. કેમેરા વાપરતી બીજી એપ બંધ કરીને ફરી પ્રયત્ન કરો.',
+  'Stop': 'બંધ કરો',
+  'Voice on': 'અવાજ ચાલુ',
+  'Voice off': 'અવાજ બંધ',
+  'Session stopped': 'કસરત અટકાવી',
+  'Reps done': 'કેટલી વાર કર્યું',
+  'With good form': 'સાચી રીતે',
+  'Best @what': 'સૌથી સારી @what',
+  'Angles from the camera are approximate.': 'કેમેરાથી માપેલા ખૂણા અંદાજિત છે.',
+  'Save and close': 'સેવ કરીને બંધ કરો',
+  'Set': 'સેટ',
+  'Reps': 'વાર',
+  'Skip rest': 'આરામ છોડો',
+  'Do it with the camera': 'કેમેરા સાથે કરો',
+  'The phone counts your reps and tells you how to correct them.':
+      'ફોન ગણતરી કરશે અને ભૂલ હોય તો સુધારવાનું કહેશે.',
+  'Try @name with the camera': '@name કેમેરા સાથે અજમાવો',
+  'Tighten your thigh, keep the knee straight and lift the leg slowly. Then lower it slowly.':
+      'સાથળ કડક કરો, ઘૂંટણ સીધો રાખો અને પગ ધીમેથી ઊંચો કરો. પછી ધીમેથી નીચે લાવો.',
+  'Lift your arm out to the side': 'હાથ બાજુમાંથી ઊંચો કરો',
+  'Tighten the thigh and lift the straight leg':
+      'સાથળ કડક કરીને સીધો પગ ઊંચો કરો',
+  'Good. Now lower the leg slowly': 'સરસ. હવે પગ ધીમેથી નીચે લાવો',
+  'Keep your head and back on the floor': 'માથું અને પીઠ જમીન પર જ રાખો',
+  'That is high enough. Do not lift higher':
+      'બસ, આટલું પૂરતું છે. વધુ ઊંચો ન કરો',
+  'Do not drop the leg. Lower it slowly': 'પગ પછાડો નહીં. ધીમેથી નીચે લાવો',
+  'Lean forward a little and stand up fully using your legs. Then sit down slowly.':
+      'થોડા આગળ નમો અને પગના જોરે પૂરા ઊભા થાઓ. પછી ધીમેથી બેસો.',
+  'Lean forward and stand up': 'આગળ નમીને ઊભા થાઓ',
+  'Good. Now sit down slowly': 'સરસ. હવે ધીમેથી બેસો',
+  'Do not drop into the chair. Sit down slowly':
+      'ખુરશી પર ધબ દઈને ન બેસો. ધીમેથી બેસો',
+  'Keep the elbow straight and lift the arm out to the side up to shoulder height. Then bring it down slowly.':
+      'કોણી સીધી રાખીને હાથ બાજુમાંથી ખભા સુધી ઊંચો કરો. પછી ધીમેથી નીચે લાવો.',
+  'Good. Now bring the arm down slowly': 'સરસ. હવે હાથ ધીમેથી નીચે લાવો',
+  'Keep your body straight, do not lean': 'શરીર સીધું રાખો, નમશો નહીં',
+  'Only up to shoulder height': 'ફક્ત ખભાની ઊંચાઈ સુધી',
+  'Do not drop the arm. Bring it down slowly':
+      'હાથ પછાડો નહીં. ધીમેથી નીચે લાવો',
+  'Come in front of the camera': 'કેમેરાની સામે આવો',
+  'Step back so your legs can be seen': 'થોડા પાછળ જાઓ, પગ દેખાતા નથી',
+  'Step back so your hips can be seen': 'થોડા પાછળ જાઓ, કમર દેખાતી નથી',
+  'Move so your arm can be seen': 'હાથ દેખાય એમ ખસો',
+  'Move so your shoulders can be seen': 'ખભા દેખાય એમ ખસો',
+  'Turn your side to the phone': 'ફોન તરફ પડખું ફેરવો',
+  'Face the phone': 'ફોન તરફ મોં રાખો',
+  'Good. Hold still': 'સરસ. સ્થિર રહો',
+  'Get ready for the next set': 'આગળના સેટ માટે તૈયાર થાઓ',
+  'Slowly. Do not hurry': 'ધીમેથી. ઉતાવળ ન કરો',
+  'Take your time. Tap Stop to end.':
+      'આરામથી કરો. બંધ કરવું હોય તો Stop દબાવો.',
+  'Now. @move': 'ચાલો હવે. @move',
+  '@count. One more': '@count. બસ એક વધુ',
+  '@count. Next one slower': '@count. હવે પછીનું ધીમેથી',
+  '@count. Halfway there, keep going': '@count. અડધું થઈ ગયું, ચાલુ રાખો',
+  '@count. Very good': '@count. ખૂબ સરસ',
+  '@count': '@count',
+  'Breathe normally and relax': 'સામાન્ય શ્વાસ લો અને આરામ કરો',
+
+  // Camera sessions for the doctor
+  'This session is saved for your doctor.':
+      'આ કસરતની માહિતી તમારા ડૉક્ટર જોઈ શકશે.',
+  'Camera sessions': 'કેમેરા સાથેની કસરતો',
+  'No camera sessions yet': 'હજી કેમેરા સાથે કસરત કરી નથી',
+  'Each time the patient does this exercise with the camera, it shows here.':
+      'દર્દી જ્યારે પણ આ કસરત કેમેરા સાથે કરશે, તે અહીં દેખાશે.',
+  'All sessions': 'બધી વખત',
+  'Range': 'હલનચલન',
+  'Good form': 'સાચી રીત',
+  'since first': 'પહેલી વખતથી',
+  'Best @what per session': 'દરેક વખતની સૌથી સારી @what',
+  'All sets done': 'બધા સેટ પૂરા',
+  'Stopped early': 'વચ્ચે અટકાવી',
+  'Left side': 'ડાબી બાજુ',
+  'Right side': 'જમણી બાજુ',
+  '@done of @planned sets': '@planned માંથી @done સેટ',
+  '@count min': '@count મિનિટ',
+  'Average @what': 'સરેરાશ @what',
+  'Pain': 'દુખાવો',
+  '@what per rep': 'દરેક વખતની @what',
+  'Reminders the coach gave': 'કેમેરાએ આપેલી સૂચનાઓ',
+  'Done today': 'આજે કરી',
+  'Not done today': 'આજે નથી કરી',
+  '1 camera session': 'કેમેરા સાથે 1 વખત',
+  '@count camera sessions': 'કેમેરા સાથે @count વખત',
+  'last @date': 'છેલ્લે @date',
+  '@percent% good form': '@percent% સાચી રીતે',
+  'Camera exercise coach': 'કેમેરા સાથે કસરત',
+  'Try each exercise before giving it':
+      'દર્દીને આપતાં પહેલાં દરેક કસરત જાતે અજમાવો',
+  'Tries are not saved. Patients\' sessions are saved and shown on their record.':
+      'અજમાવેલી કસરત સેવ થતી નથી. દર્દીની કસરત સેવ થાય છે અને તેના રેકોર્ડમાં દેખાય છે.',
+  'Phone in front of you': 'ફોન તમારી સામે',
+  'Phone at your side': 'ફોન તમારી બાજુમાં',
+  'Lying down': 'સૂઈને',
+  'On a chair': 'ખુરશી પર',
+  'Standing': 'ઊભા રહીને',
+  'Switch camera': 'કેમેરા બદલો',
+  'Zoom in': 'મોટું કરો',
+  'Zoom out': 'નાનું કરો',
+  'Auto': 'ઓટો',
+  'Which side is towards the phone?': 'ફોન તરફ કઈ બાજુ છે?',
+  'Arm exercises': 'હાથની કસરતો',
+  'Leg exercises': 'પગની કસરતો',
+  'Phone above you': 'ફોન તમારી ઉપર',
+  'Sitting': 'બેસીને',
+  'Sitting or lying': 'બેસીને અથવા સૂઈને',
+  'Timed hold': 'સમય પ્રમાણે રોકવું',
+  'Shoulder flexion': 'સીધા ઊભા રહીને હાથ ઊંચો કરવો',
+  'Shoulder extension': 'સીધા ઊભા રહીને હાથ પાછળ લઈ જવો',
+  'Lying shoulder flexion': 'સીધા સૂઈને હાથ સીધો ઊંચો કરવો',
+  'Lying shoulder abduction': 'સીધા સૂઈને હાથ વાળ્યા વગર બાજુમાંથી ઊંચો કરવો',
+  'Put the phone about 2 metres away at your side, standing up or on its side.':
+      'ફોનને તમારી બાજુમાં લગભગ 2 મીટર દૂર ઊભો અથવા આડો મૂકો.',
+  'Put the phone on the floor, about 2 metres away, standing up or on its side.':
+      'ફોનને જમીન પર લગભગ 2 મીટર દૂર ઊભો અથવા આડો મૂકો.',
+  'Put the phone about 2 metres away at your side, standing up.':
+      'ફોનને તમારી બાજુમાં લગભગ 2 મીટર દૂર ઊભો મૂકો.',
+  'Sit or lie with the exercising leg straight, nearest to the phone.':
+      'કસરત કરવાનો પગ સીધો રાખી, ફોન તરફ રહે એમ બેસો અથવા સૂઈ જાઓ.',
+  'Your hips, knee and foot must be on the screen.':
+      'તમારો કમરનો ભાગ, ઘૂંટણ અને પગ સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Sit with the exercising leg straight in front of you, your side to the phone.':
+      'કસરત કરવાનો પગ આગળ સીધો રાખીને, ફોન તરફ પડખું રાખી બેસો.',
+  'Stand with your back against a wall, your side to the phone.':
+      'દીવાલને પીઠ અડાડીને, ફોન તરફ પડખું રાખી ઊભા રહો.',
+  'Lie on your back with both knees bent, your side to the phone.':
+      'બંને ઘૂંટણ વાળીને ચત્તા સૂઈ જાઓ, પડખું ફોન તરફ રાખો.',
+  'Stand with your side to the phone, arms by your side.':
+      'ફોન તરફ પડખું રાખીને ઊભા રહો, હાથ બાજુમાં રાખો.',
+  'Lie on your back with the exercising arm nearest to the phone.':
+      'કસરત કરવાનો હાથ ફોન તરફ રહે એમ ચત્તા સૂઈ જાઓ.',
+  'Your head, hips and arm must be on the screen.':
+      'તમારું માથું, કમર અને હાથ સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Ask someone to hold the phone above you, looking down, about 1.5 metres away.':
+      'કોઈને ફોન તમારી ઉપર લગભગ 1.5 મીટર ઊંચે, નીચે જોતો પકડવા કહો.',
+  'Lie on your back with your arms by your side.':
+      'હાથ બાજુમાં રાખીને ચત્તા સૂઈ જાઓ.',
+  'Your head, both shoulders and hips must be on the screen.':
+      'તમારું માથું, બંને ખભા અને કમર સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Your head and feet must be on the screen.':
+      'તમારું માથું અને પગ સ્ક્રીન પર દેખાવા જોઈએ.',
+  'Tighten the thigh muscle and press the back of the knee down. Hold, then relax fully.':
+      'સાથળના સ્નાયુ કડક કરો અને ઘૂંટણનો પાછળનો ભાગ નીચે દબાવો. રોકો, પછી પૂરો ઢીલો છોડો.',
+  'Slide your heel towards your hip, bending the knee as far as is comfortable. Then slide it back slowly.':
+      'ઘૂંટણ આરામથી વળે ત્યાં સુધી એડીને કમર તરફ સરકાવો. પછી ધીમેથી પાછી સરકાવો.',
+  'Keep the knee straight and lean forward from the hips until you feel a gentle stretch. Hold without bouncing.':
+      'ઘૂંટણ સીધો રાખો અને હળવું ખેંચાણ લાગે ત્યાં સુધી કમરથી આગળ નમો. ઝટકા વગર રોકો.',
+  'Keep your back on the wall and slide down a short way, knees over the feet. Hold, then slide back up.':
+      'પીઠ દીવાલ પર રાખો અને થોડું નીચે સરકો, ઘૂંટણ પગની ઉપર રાખો. રોકો, પછી પાછા ઉપર આવો.',
+  'Tighten your buttocks and lift your hips until your body is straight from the shoulders to the knees. Hold, then lower slowly.':
+      'થાપા કડક કરો અને ખભાથી ઘૂંટણ સુધી શરીર સીધું થાય ત્યાં સુધી કમર ઊંચી કરો. રોકો, પછી ધીમેથી નીચે લાવો.',
+  'Tighten your stomach and press your lower back flat to the floor. Hold, then relax.':
+      'પેટ કડક કરો અને કમરનો નીચેનો ભાગ જમીન સાથે દબાવો. રોકો, પછી ઢીલું છોડો.',
+  'Keep the elbow straight and lift the arm forward and up, as high as is comfortable. Then bring it down slowly.':
+      'કોણી સીધી રાખીને હાથ આગળથી આરામથી જાય ત્યાં સુધી ઊંચો કરો. પછી ધીમેથી નીચે લાવો.',
+  'Keep the elbow straight and take the arm straight back, as far as is comfortable. Then bring it back slowly.':
+      'કોણી સીધી રાખીને હાથ આરામથી જાય ત્યાં સુધી સીધો પાછળ લઈ જાઓ. પછી ધીમેથી પાછો લાવો.',
+  'Keep the elbow straight and lift the arm up and over towards your head, as far as is comfortable. Then bring it back slowly.':
+      'કોણી સીધી રાખીને હાથ ઊંચો કરી માથા તરફ આરામથી જાય ત્યાં સુધી લઈ જાઓ. પછી ધીમેથી પાછો લાવો.',
+  'Keep the elbow straight and move the arm out to the side along the bed, as far as is comfortable. Then bring it back slowly.':
+      'કોણી સીધી રાખીને હાથ પથારી પર બાજુમાં આરામથી જાય ત્યાં સુધી લઈ જાઓ. પછી ધીમેથી પાછો લાવો.',
+  'Tighten the thigh and press the knee down':
+      'સાથળ કડક કરો અને ઘૂંટણ નીચે દબાવો',
+  'Relax': 'ઢીલું છોડો',
+  'Slide the heel towards your hip': 'એડી કમર તરફ સરકાવો',
+  'Good. Now slide the leg back slowly': 'સરસ. હવે પગ ધીમેથી પાછો સરકાવો',
+  'Bend the knee a little more': 'ઘૂંટણ થોડો વધારે વાળો',
+  'Slowly. Slide the leg back slowly': 'ધીમેથી. પગ ધીમેથી પાછો સરકાવો',
+  'Knee bend': 'ઘૂંટણનો વળાંક',
+  'Lean forward from the hips': 'કમરથી આગળ નમો',
+  'Good. Now sit up slowly': 'સરસ. હવે ધીમેથી સીધા બેસો',
+  'Lean a little more, only until you feel a gentle stretch':
+      'થોડું વધારે નમો, હળવું ખેંચાણ લાગે ત્યાં સુધી જ',
+  'Slowly. Sit up slowly': 'ધીમેથી. ધીમેથી સીધા બેસો',
+  'Forward lean': 'આગળ નમવું',
+  'Sit with your leg straight in front of you': 'પગ આગળ સીધો રાખીને બેસો',
+  'Stand with your back against the wall': 'દીવાલને પીઠ અડાડીને ઊભા રહો',
+  'Slide down the wall': 'દીવાલ પર નીચે સરકો',
+  'Good. Now slide back up slowly': 'સરસ. હવે ધીમેથી પાછા ઉપર આવો',
+  'Keep your back against the wall': 'પીઠ દીવાલને અડાડી રાખો',
+  'That is low enough. Do not go lower': 'આટલું પૂરતું છે. વધારે નીચે ન જાઓ',
+  'Go a little lower': 'થોડું વધારે નીચે જાઓ',
+  'Slowly. Slide back up slowly': 'ધીમેથી. ધીમેથી પાછા ઉપર આવો',
+  'Lie on your back with both knees bent': 'બંને ઘૂંટણ વાળીને ચત્તા સૂઈ જાઓ',
+  'Tighten the buttocks and lift the hips': 'થાપા કડક કરો અને કમર ઊંચી કરો',
+  'Good. Now lower the hips slowly': 'સરસ. હવે કમર ધીમેથી નીચે લાવો',
+  'Hip straightening': 'કમર સીધી',
+  'Keep your knees bent, feet flat on the floor':
+      'ઘૂંટણ વાળેલા રાખો, પગના તળિયા જમીન પર રાખો',
+  'Lift the hips a little higher': 'કમર થોડી વધારે ઊંચી કરો',
+  'Do not drop. Lower the hips slowly': 'ઝટકાથી ન પડો. કમર ધીમેથી નીચે લાવો',
+  'Tighten the stomach and press the back down':
+      'પેટ કડક કરો અને કમર નીચે દબાવો',
+  'Knee angle': 'ઘૂંટણનો ખૂણો',
+  'Lift your arm forward and up': 'હાથ આગળથી ઊંચો કરો',
+  'Keep your body straight, do not lean back': 'શરીર સીધું રાખો, પાછળ ન નમો',
+  'Take your arm straight back': 'હાથ સીધો પાછળ લઈ જાઓ',
+  'Good. Now bring the arm back to your side slowly':
+      'સરસ. હવે હાથ ધીમેથી બાજુમાં પાછો લાવો',
+  'Arm back': 'હાથ પાછળ',
+  'Keep your body straight, do not lean forward': 'શરીર સીધું રાખો, આગળ ન નમો',
+  'Take it a little further back': 'થોડો વધારે પાછળ લઈ જાઓ',
+  'Do not swing the arm. Bring it back slowly':
+      'હાથ ઝુલાવો નહીં. ધીમેથી પાછો લાવો',
+  'Lift your arm up and over your head': 'હાથ ઊંચો કરીને માથા તરફ લઈ જાઓ',
+  'Good. Now bring the arm back down slowly':
+      'સરસ. હવે હાથ ધીમેથી પાછો નીચે લાવો',
+  'Lie on your back with your arms by your side':
+      'હાથ બાજુમાં રાખીને ચત્તા સૂઈ જાઓ',
+  'Move your arm out to the side': 'હાથ બાજુમાં લઈ જાઓ',
+  'Good. Now bring the arm back slowly': 'સરસ. હવે હાથ ધીમેથી પાછો લાવો',
+  'Move your arm a little further': 'હાથ થોડો વધારે લઈ જાઓ',
+  'Stand tall with your arms by your side.': 'હાથ બાજુમાં રાખીને સીધા ઊભા રહો.',
+  'Keep the elbow straight and lift the arm forward and up.':
+      'કોણી સીધી રાખીને હાથ આગળથી ઊંચો કરો.',
+  'Keep the elbow straight and take the arm straight back.':
+      'કોણી સીધી રાખીને હાથ સીધો પાછળ લઈ જાઓ.',
+  'Bring it back slowly.': 'ધીમેથી પાછો લાવો.',
+  'Keep the elbow straight and lift the arm up and over towards your head.':
+      'કોણી સીધી રાખીને હાથ ઊંચો કરીને માથા તરફ લઈ જાઓ.',
+  'Keep the elbow straight and move the arm out to the side along the bed.':
+      'કોણી સીધી રાખીને હાથ પથારી પર બાજુમાં લઈ જાઓ.',
+  'Do it like this': 'આ રીતે કરો',
+  'The phone should see you like this.': 'ફોનમાં તમે આ રીતે દેખાવા જોઈએ.',
+  'Set @current of @total': 'સેટ @current / @total',
+  'Next: set @current of @total': 'હવે: @total માંથી સેટ @current',
 };
